@@ -7,6 +7,8 @@
 import type { ToolContext, ToolDefinition, ToolOutcome } from "../types.ts";
 import { parseCreateVideoArgs, MAX_VIDEO_SECONDS } from "../video/args.ts";
 import type { VideoCreateFailure } from "../video/port.ts";
+import { withStyleRecipe } from "../video/catalog/engine-style.ts";
+import { styleIds } from "../video/catalog/lookup.ts";
 
 export const CREATE_VIDEO_TOOL: ToolDefinition = {
   type: "function",
@@ -29,8 +31,9 @@ export const CREATE_VIDEO_TOOL: ToolDefinition = {
         },
         style: {
           type: "string",
-          enum: ["auto", "realistic", "cinematic", "animation", "advertising", "educational"],
-          description: "The visual style. Use auto when the user did not say.",
+          enum: ["auto", ...styleIds()],
+          description:
+            "The look of the video: the id of the closest look in the list of looks (the user may name it in any language or describe it loosely). Use auto when the user did not say. The app adds the look to the engine prompt itself.",
         },
         aspect_ratio: {
           type: "string",
@@ -92,7 +95,14 @@ export async function runCreateVideo(
   }
   const video = parsed.value;
 
-  const result = await ctx.video.create(video, {
+  // The look of the chosen style is added to the engine prompt by the app, so
+  // the picture really changes whichever engine makes it.
+  const styled = {
+    ...video,
+    enginePrompt: withStyleRecipe(video.enginePrompt, video.style),
+  };
+
+  const result = await ctx.video.create(styled, {
     // The same settings in the same chat turn are the same video.
     requestKey: JSON.stringify([
       video.enginePrompt,
