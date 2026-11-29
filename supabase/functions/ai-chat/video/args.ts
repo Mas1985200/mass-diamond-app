@@ -8,6 +8,8 @@
 // never lost over a typo. The idea and the engine prompt are required: without
 // them there is nothing to make.
 
+import { resolveStyleId } from "./catalog/lookup.ts";
+
 export const MAX_IDEA_CHARS = 1_000;
 export const MAX_ENGINE_PROMPT_CHARS = 1_200;
 // The longest video any connected engine can make today. Raised here when a
@@ -15,13 +17,8 @@ export const MAX_ENGINE_PROMPT_CHARS = 1_200;
 export const MAX_VIDEO_SECONDS = 5;
 export const DEFAULT_VIDEO_SECONDS = 5;
 
-export type VideoStyleName =
-  | "auto"
-  | "realistic"
-  | "cinematic"
-  | "animation"
-  | "advertising"
-  | "educational";
+// A look of the catalog (see catalog/styles.ts) or "auto".
+export type VideoStyleName = string;
 export type VideoAspect = "16:9" | "9:16" | "1:1";
 export type VideoQualityName = "draft" | "standard" | "high";
 
@@ -40,14 +37,6 @@ export type ParsedArgs =
   | { ok: true; value: CreateVideoArgs }
   | { ok: false; hint: string };
 
-const STYLES: readonly VideoStyleName[] = [
-  "auto",
-  "realistic",
-  "cinematic",
-  "animation",
-  "advertising",
-  "educational",
-];
 const ASPECTS: readonly VideoAspect[] = ["16:9", "9:16", "1:1"];
 const QUALITIES: readonly VideoQualityName[] = ["draft", "standard", "high"];
 
@@ -110,7 +99,7 @@ export function parseCreateVideoArgs(args: Record<string, unknown>): ParsedArgs 
     value: {
       idea,
       enginePrompt,
-      style: oneOf(args.style, STYLES, "auto"),
+      style: resolveStyleId(args.style),
       aspectRatio: aspect(args.aspect_ratio),
       durationSeconds: seconds(args.duration_seconds),
       quality: oneOf(args.quality, QUALITIES, "standard"),
