@@ -38,6 +38,9 @@ export interface FilmDraft {
   readonly shapeChosen: boolean;
   readonly quality: StudioQuality;
   readonly title: string;
+  // How long a newly added photo stays, when the chat agreed one with the
+  // person; without it a photo gets the studio's usual time.
+  readonly photoSeconds?: number;
 }
 
 export const EMPTY_DRAFT: FilmDraft = {
@@ -102,7 +105,7 @@ export function draftReducer(state: FilmDraft, action: DraftAction): FilmDraft {
         url: action.url,
         width: action.width,
         height: action.height,
-        seconds: DEFAULT_SCENE_SECONDS,
+        seconds: state.photoSeconds ?? DEFAULT_SCENE_SECONDS,
         motion: MOTION_CYCLE[state.photos.length % MOTION_CYCLE.length],
         transition: "fade",
         caption: "",
@@ -144,6 +147,37 @@ export function draftReducer(state: FilmDraft, action: DraftAction): FilmDraft {
     case "reset":
       return EMPTY_DRAFT;
   }
+}
+
+// What the chat agreed with the person before the film screen opens (see the
+// film card): the title, the shape and how long each photo stays.
+export interface FilmPlan {
+  readonly title: string;
+  readonly aspectRatio: StudioAspect;
+  readonly photoSeconds: number;
+}
+
+// The film screen's first state for a plan. The shape counts as chosen, so the
+// first photo does not change it. Anything odd in the plan is cleaned.
+export function draftFromPlan(plan: FilmPlan): FilmDraft {
+  return {
+    ...EMPTY_DRAFT,
+    title: Array.from(typeof plan.title === "string" ? plan.title : "")
+      .slice(0, STUDIO_LIMITS.maxTitleChars)
+      .join(""),
+    ...(STUDIO_ASPECTS.includes(plan.aspectRatio)
+      ? { aspectRatio: plan.aspectRatio, shapeChosen: true }
+      : {}),
+    ...(typeof plan.photoSeconds === "number" && Number.isFinite(plan.photoSeconds)
+      ? {
+          photoSeconds: clamp(
+            Math.round(plan.photoSeconds),
+            STUDIO_LIMITS.minSceneSeconds,
+            STUDIO_LIMITS.maxSceneSeconds,
+          ),
+        }
+      : {}),
+  };
 }
 
 // The project the studio makes the film from. The studio cleans it again, so
