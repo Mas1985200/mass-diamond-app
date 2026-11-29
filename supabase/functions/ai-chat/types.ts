@@ -145,6 +145,17 @@ export type CardPayload =
       readonly aspectRatio: "16:9" | "9:16" | "1:1";
       readonly durationSeconds: number;
       readonly quality: "draft" | "standard" | "high";
+    }
+  | {
+      // A film made on the person's own phone from their own photos: the app
+      // shows a button that opens the on-device studio with this plan.
+      readonly t: "film";
+      readonly lang: Lang;
+      readonly title: string;
+      readonly aspectRatio: "16:9" | "9:16" | "1:1";
+      readonly photoSeconds: number;
+      // The id of a look of the catalog, or "" when none was chosen.
+      readonly style: string;
     };
 
 export type ToolOutcome = {
