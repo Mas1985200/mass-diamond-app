@@ -35,6 +35,7 @@ import {
   type AttachedPhoto,
 } from "../../lib/imageAttach";
 import VideoIcon from "../../features/video/VideoIcon";
+import FilmCard from "../../features/video/FilmCard";
 import VideoCard from "../../features/video/VideoCard";
 import VideoModelPicker from "../../features/video/VideoModelPicker";
 import {
@@ -42,6 +43,7 @@ import {
   useVideoModels,
 } from "../../features/video/useVideoModels";
 import { modelToSend } from "../../features/video/videoModels";
+import { parseFilmCard, type FilmCardData } from "../../features/video/filmCard";
 import { parseVideoCard, type VideoCardData } from "../../features/video/videoCard";
 import {
   VIDEO_MODE_ID,
@@ -241,7 +243,8 @@ type CardData =
   | PlacesCardData
   | PhotosCardData
   | SourcesCardData
-  | VideoCardData;
+  | VideoCardData
+  | FilmCardData;
 
 const MARKER_RE =
   /:::md-(?:clock~([^~\s]+)~([A-Za-z0-9_\/+-]+)~(fa|en)|card~([A-Za-z0-9_-]+)):::/g;
@@ -328,6 +331,10 @@ function parseCard(value: unknown): CardData | null {
 
   if (value.t === "video") {
     return parseVideoCard(value);
+  }
+
+  if (value.t === "film") {
+    return parseFilmCard(value);
   }
 
   return null;
@@ -1118,6 +1125,8 @@ function CardView({ card }: { readonly card: CardData }) {
       return <SourcesCard card={card} />;
     case "video":
       return <VideoCard card={card} />;
+    case "film":
+      return <FilmCard card={card} />;
   }
 }
 
