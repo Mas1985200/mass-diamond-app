@@ -4,6 +4,7 @@
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { WEB_SEARCH_TOOL } from "./web-definition.ts";
 import { CREATE_VIDEO_TOOL } from "./video.ts";
+import { MAKE_FILM_TOOL } from "./film.ts";
 
 export { WEB_SEARCH_TOOL };
 
@@ -277,9 +278,10 @@ export function buildToolDefinitions(ctx: ToolContext): ToolDefinition[] {
     tools.push(REMEMBER_TOOL);
   }
 
-  // Only when the app has a video door (the user is in video mode).
+  // Only when the app has a video door (the user is in video mode). The film
+  // tool opens the on-device studio for the person's own photos.
   if (ctx.video) {
-    tools.push(CREATE_VIDEO_TOOL);
+    tools.push(CREATE_VIDEO_TOOL, MAKE_FILM_TOOL);
   }
 
   return tools;
