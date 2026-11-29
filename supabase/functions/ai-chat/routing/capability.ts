@@ -43,19 +43,23 @@ export const TOOLS_BY_CAPABILITY: Record<Capability, readonly string[]> = {
   time: ["get_datetime"],
   // The user points at something they sent that is not there: no tool can help.
   attach: [],
-  // Video mode: every message is about making a video.
-  video: ["create_video"],
+  // Video mode: every message is about making a video or a film.
+  video: ["create_video", "make_film"],
 };
 
-// null = unknown: every tool is offered, except the one that starts a video.
-// A video costs the person credits and server time, so it is only ever started
-// when the conversation was clearly about making one (capability "video").
+// The tools that only belong to a conversation about making a video or a film.
+const VIDEO_ONLY_TOOLS: readonly string[] = ["create_video", "make_film"];
+
+// null = unknown: every tool is offered, except the ones that make a video or
+// a film. A video costs the person credits and server time, so it is only ever
+// started when the conversation was clearly about making one (capability
+// "video").
 export function offersTool(
   capability: Capability | null,
   toolName: string,
 ): boolean {
   if (capability === null) {
-    return toolName !== "create_video";
+    return !VIDEO_ONLY_TOOLS.includes(toolName);
   }
 
   return TOOLS_BY_CAPABILITY[capability].includes(toolName);
