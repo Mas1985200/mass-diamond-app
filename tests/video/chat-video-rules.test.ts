@@ -23,8 +23,9 @@ test("the rule covers the engine prompt, changes and honesty", () => {
 test("the rule makes the chat a director with a fixed order", () => {
   assert.match(VIDEO_TOOL_RULE, /film director/);
   assert.match(VIDEO_TOOL_RULE, /ask what the video is about and offer three short ideas/);
-  assert.match(VIDEO_TOOL_RULE, /at most TWO short questions in ONE message, and only once/);
-  assert.match(VIDEO_TOOL_RULE, /Never ask about shape, size, quality, length/);
+  assert.match(VIDEO_TOOL_RULE, /ONE question per message, never two in the same message/);
+  assert.match(VIDEO_TOOL_RULE, /each question in its own message/);
+  assert.match(VIDEO_TOOL_RULE, /Never ask about shape, size, quality or any technical setting/);
   assert.match(VIDEO_TOOL_RULE, /\[\[choices: first \| second \| third\]\]/);
   assert.match(VIDEO_TOOL_RULE, /anything else to add/);
   assert.match(VIDEO_TOOL_RULE, /Call create_video only after they confirm/);
@@ -35,5 +36,24 @@ test("the rule makes the chat a director with a fixed order", () => {
 
 test("the rule is one line and tied to no single example", () => {
   assert.equal(VIDEO_TOOL_RULE.includes("\n"), false);
-  assert.equal(/fox|cat|dog|sunset|car\b/i.test(VIDEO_TOOL_RULE), false);
+  // Whole words only: "educational" must not count as the example "cat".
+  assert.equal(/\b(fox|cat|dog|sunset|car)\b/i.test(VIDEO_TOOL_RULE), false);
+});
+
+test("the director asks the live questions in order and never asks what is not built yet", () => {
+  const genre = VIDEO_TOOL_RULE.indexOf("what kind of story or genre it should be");
+  const look = VIDEO_TOOL_RULE.indexOf("how it should look");
+
+  assert.ok(genre > 0 && look > genre, "genre first, then the look");
+  assert.match(VIDEO_TOOL_RULE, /Do not ask about or promise yet: how long it should be; which music and sound it should have; whether text should appear on the screen/);
+  assert.equal(VIDEO_TOOL_RULE.includes("find out how long it should be"), false);
+  assert.equal(VIDEO_TOOL_RULE.includes("find out which music"), false);
+});
+
+test("the director reads every look of the catalog and offers only connected photo abilities", () => {
+  assert.match(VIDEO_TOOL_RULE, /anime \(Anime\)/);
+  assert.match(VIDEO_TOOL_RULE, /persian-miniature \(Persian miniature\)/);
+  assert.match(VIDEO_TOOL_RULE, /never promise one that is not listed/);
+  assert.match(VIDEO_TOOL_RULE, /bring the photo to life/);
+  assert.equal(VIDEO_TOOL_RULE.includes("Make the face talk"), false);
 });
