@@ -10,11 +10,13 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { canMakeFilm, createBrowserEnv } from "./browserEnv.ts";
 import {
   EMPTY_DRAFT,
+  draftFromPlan,
   draftReducer,
   draftSummary,
   draftToProject,
   type DraftSummary,
   type FilmDraft,
+  type FilmPlan,
   type PhotoChanges,
 } from "./filmDraft.ts";
 import { makeFilm, type FilmStage, type ThreeDMode } from "./makeFilm.ts";
@@ -88,8 +90,12 @@ function fileNameFor(mimeType: string): string {
   return mimeType.includes("mp4") ? "mass-diamond-film.mp4" : "mass-diamond-film.webm";
 }
 
-export function useFilmMaker(): FilmMakerHandle {
-  const [draft, dispatch] = useReducer(draftReducer, EMPTY_DRAFT);
+// The plan agreed in the chat (see the film card), when the screen was opened
+// from it: the screen starts with that title, shape and time for each photo.
+export function useFilmMaker(plan?: FilmPlan): FilmMakerHandle {
+  const [draft, dispatch] = useReducer(draftReducer, plan, (start) =>
+    start ? draftFromPlan(start) : EMPTY_DRAFT,
+  );
   const [phase, setPhase] = useState<FilmPhase>("editing");
   const [progress, setProgress] = useState<FilmProgress | null>(null);
   const [error, setError] = useState<StudioErrorCode | null>(null);
