@@ -85,21 +85,24 @@ test("routeCapability: the router sees the director's question with the short an
   assert.ok(seen.includes("User: انیمه"));
 });
 
-test("only the video kind offers create_video; an unsure router never starts a video", () => {
-  const tools = [tool("create_video"), tool("web_search"), tool("remember")];
+test("only the video kind offers create_video and make_film; an unsure router never starts a video", () => {
+  const tools = [tool("create_video"), tool("make_film"), tool("web_search"), tool("remember")];
   const names = (kind: Parameters<typeof selectTools>[1]) =>
     selectTools(tools, kind).map((item) => item.function.name);
 
-  assert.deepEqual(names("video"), ["create_video"]);
+  assert.deepEqual(names("video"), ["create_video", "make_film"]);
   assert.deepEqual(names(null), ["web_search", "remember"]);
 
   for (const kind of ["chat", "know", "fresh", "place", "time", "attach"] as const) {
     assert.ok(!names(kind).includes("create_video"));
+    assert.ok(!names(kind).includes("make_film"));
   }
 
   assert.equal(offersTool("video", "create_video"), true);
   assert.equal(offersTool("video", "web_search"), false);
+  assert.equal(offersTool("video", "make_film"), true);
   assert.equal(offersTool(null, "create_video"), false);
+  assert.equal(offersTool(null, "make_film"), false);
   assert.equal(offersTool(null, "web_search"), true);
 });
 
