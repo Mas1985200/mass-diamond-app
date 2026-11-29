@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 
 import {
   EMPTY_DRAFT,
+  draftFromPlan,
   draftReducer,
   draftSummary,
   draftToProject,
@@ -16,7 +17,7 @@ import {
   type FilmDraft,
 } from "../../src/features/video/studio/filmDraft.ts";
 import { parseStudioProject } from "../../src/features/video/studio/validate.ts";
-import { STUDIO_LIMITS } from "../../src/features/video/studio/types.ts";
+import { STUDIO_LIMITS, type StudioAspect } from "../../src/features/video/studio/types.ts";
 
 const add = (id: string, width = 1600, height = 900): DraftAction => ({
   type: "add", id, url: `blob:https://app/${id}`, width, height,
@@ -147,4 +148,43 @@ test("a film that would pass ten minutes is reported", () => {
   assert.equal(summary.photoCount, 10);
   assert.equal(summary.seconds, 600);
   assert.deepEqual(summary.warnings, [{ code: "duration_truncated", kept: 10 }]);
+});
+
+test("a plan from the chat sets the title, the shape and the time of each new photo", () => {
+  const start = draftFromPlan({ title: "My trip", aspectRatio: "9:16", photoSeconds: 7 });
+
+  assert.equal(start.title, "My trip");
+  assert.equal(start.aspectRatio, "9:16");
+  assert.equal(start.shapeChosen, true);
+  assert.deepEqual(start.photos, []);
+
+  // A wide first photo does not change a shape the person already agreed.
+  const draft = [add("a"), add("b")].reduce(draftReducer, start);
+
+  assert.equal(draft.aspectRatio, "9:16");
+  assert.deepEqual(draft.photos.map((photo) => photo.seconds), [7, 7]);
+});
+
+test("a plan with odd values is cleaned, and no plan keeps the usual time", () => {
+  const odd = draftFromPlan({ title: "x".repeat(500), aspectRatio: "4:3" as StudioAspect, photoSeconds: 9999 });
+
+  assert.equal(Array.from(odd.title).length, STUDIO_LIMITS.maxTitleChars);
+  assert.equal(odd.aspectRatio, EMPTY_DRAFT.aspectRatio);
+  assert.equal(odd.shapeChosen, false);
+  assert.equal(odd.photoSeconds, STUDIO_LIMITS.maxSceneSeconds);
+
+  const low = draftFromPlan({ title: "", aspectRatio: "1:1", photoSeconds: 0 });
+
+  assert.equal(low.photoSeconds, STUDIO_LIMITS.minSceneSeconds);
+  assert.equal(draftFromPlan({ title: "", aspectRatio: "1:1", photoSeconds: Number.NaN }).photoSeconds, undefined);
+
+  const usual = run(add("a")).photos[0]?.seconds;
+
+  assert.equal(usual, [add("a")].reduce(draftReducer, draftFromPlan({ title: "", aspectRatio: "16:9", photoSeconds: Number.NaN })).photos[0]?.seconds);
+});
+
+test("starting a new film after a plan goes back to an empty screen", () => {
+  const start = draftFromPlan({ title: "T", aspectRatio: "1:1", photoSeconds: 3 });
+
+  assert.deepEqual(draftReducer(start, { type: "reset" }), EMPTY_DRAFT);
 });
