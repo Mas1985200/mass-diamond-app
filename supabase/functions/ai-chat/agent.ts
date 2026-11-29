@@ -126,10 +126,11 @@ export function firstRoundOptions(
   // Video mode: the chat is a film director (see video/rules.ts). It asks the
   // idea, asks its few questions, shows the plan and asks "anything else?", and
   // only then calls create_video, so no message is forced to call the tool.
-  // The rule tells the model never to say it is making a video in a message
-  // that did not call the tool.
+  // make_film (the on-device film studio for the person's own photos) is
+  // offered beside it. The rule tells the model never to say it is making a
+  // video in a message that did not call a tool.
   if (capability === "video") {
-    const videoTools = only(["create_video"]);
+    const videoTools = only(["create_video", "make_film"]);
 
     if (videoTools.length > 0) {
       return { tools: videoTools, toolChoice: "auto" };
