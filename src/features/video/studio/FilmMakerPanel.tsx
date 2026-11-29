@@ -7,6 +7,7 @@
 // this file only draws the state and sends what the person does.
 
 import { formatNumber, type Lang } from "../videoCard.ts";
+import type { FilmPlan } from "./filmDraft.ts";
 import {
   STUDIO_ASPECTS,
   STUDIO_MOTIONS,
@@ -22,6 +23,9 @@ import { useFilmMaker } from "./useFilmMaker.ts";
 
 interface FilmMakerPanelProps {
   readonly lang?: Lang;
+  // What the chat agreed with the person (see the film card). Without it the
+  // screen starts empty, as before.
+  readonly plan?: FilmPlan;
   readonly onClose: () => void;
 }
 
@@ -63,8 +67,8 @@ const PRIMARY_BUTTON =
 const FIELD =
   "w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-text placeholder:text-text-subtle focus:outline-none focus:ring-2 focus:ring-primary/40";
 
-export default function FilmMakerPanel({ lang = "fa", onClose }: FilmMakerPanelProps) {
-  const maker = useFilmMaker();
+export default function FilmMakerPanel({ lang = "fa", plan, onClose }: FilmMakerPanelProps) {
+  const maker = useFilmMaker(plan);
   const text = STUDIO_TEXT[lang];
   const extra = PANEL_TEXT[lang];
   const dir = lang === "fa" ? "rtl" : "ltr";
