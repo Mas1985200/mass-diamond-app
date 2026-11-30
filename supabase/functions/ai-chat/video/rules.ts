@@ -23,6 +23,15 @@ const DIRECTOR_RULE: string =
   "If at any point the user's message is only the word to make it (such as بساز or make it), skip every question and call create_video at once with sensible choices. " +
   "Never say you are making a video in a message where you did not call create_video. ";
 
+// The own-photos part: a film made from the person's own photos is made on
+// their phone, so the tool starts nothing on the server (see tools/film.ts).
+const FILM_RULE: string =
+  "make_film: use it instead of create_video when the film is made from the person's OWN photos (their message carries a photo description, or they say they will send photos) and they want a film, a slideshow with camera movement, or the photos brought to life. " +
+  "For such a film skip the look question, because looks are not applied to their own photos yet and you must never promise one; ask only what you still need, one question per message, and call make_film once they confirm or say to make it. " +
+  "Set aspect_ratio from where the film will be used and leave style out unless they asked for a look. " +
+  "After the call write at most two short sentences in the user's language: the film is made on their own phone, it is free, and the button on the card opens the studio where they arrange the photos; never say it is finished. " +
+  "A video made only from words, with no photos of their own, still uses create_video. ";
+
 // The prompt part: how the engine prompt is written and what may be promised.
 const PROMPT_RULE: string =
   "Write engine_prompt yourself in English, 40 to 120 words, as one continuous scene: the subject and what it does, the setting, the camera (shot size, angle, movement), the lighting and mood, the visual style and the pace of the motion. " +
@@ -34,4 +43,4 @@ const PROMPT_RULE: string =
   "After the call write at most two short sentences in the user's language saying what you are making and that it will appear here; never say it is finished, never mention the prompt, engine, ids or credits unless asked. " +
   "If the tool reports a problem, follow its hint and never pretend a video was made.";
 
-export const VIDEO_TOOL_RULE: string = DIRECTOR_RULE + PROMPT_RULE;
+export const VIDEO_TOOL_RULE: string = DIRECTOR_RULE + FILM_RULE + PROMPT_RULE;
