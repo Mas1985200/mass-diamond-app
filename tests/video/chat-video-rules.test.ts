@@ -57,3 +57,12 @@ test("the director reads every look of the catalog and offers only connected pho
   assert.match(VIDEO_TOOL_RULE, /bring the photo to life/);
   assert.equal(VIDEO_TOOL_RULE.includes("Make the face talk"), false);
 });
+
+test("the rule sends films from the person's own photos to make_film without promising a look", () => {
+  assert.match(VIDEO_TOOL_RULE, /make_film: use it instead of create_video when the film is made from the person's OWN photos/);
+  assert.match(VIDEO_TOOL_RULE, /skip the look question/);
+  assert.match(VIDEO_TOOL_RULE, /you must never promise one/);
+  assert.match(VIDEO_TOOL_RULE, /made on their own phone, it is free/);
+  assert.match(VIDEO_TOOL_RULE, /A video made only from words, with no photos of their own, still uses create_video/);
+  assert.equal(VIDEO_TOOL_RULE.includes("\n"), false);
+});
