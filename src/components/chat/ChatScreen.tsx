@@ -16,9 +16,8 @@ import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
-import { summaryFor } from "../../features/chat/capabilities";
 import { joinAnswers, splitChoices } from "../../features/chat/choices";
-import DiamondMark from "../DiamondMark";
+import EntryIntro from "./EntryIntro";
 import MarkdownText from "./MarkdownText";
 import DirectionsButton from "./DirectionsButton";
 import ChoiceRow from "./ChoiceRow";
@@ -87,72 +86,21 @@ interface PickedAnswers {
   readonly answers: readonly (string | null)[];
 }
 
-interface QuickAction {
+// The only mode the person can switch on from the start screen. Everything
+// else (questions, learning, text, products, places) is just typing.
+interface ModeAction {
   readonly id: string;
   readonly label: string;
   readonly hint: string;
-  readonly enabled: boolean;
-  readonly highlight?: boolean;
-  readonly wide?: boolean;
   readonly icon: ReactNode;
 }
 
-const QUICK_ACTIONS: readonly QuickAction[] = [
-  {
-    id: "ask",
-    label: "هر چیزی بپرس",
-    hint: DEFAULT_PLACEHOLDER,
-    enabled: true,
-    icon: <ChatIcon />,
-  },
-  {
-    id: "web",
-    label: "جستجو در وب",
-    hint: "چه چیزی را جستجو کنم؟",
-    enabled: false,
-    highlight: true,
-    icon: <SearchIcon />,
-  },
-  {
-    id: "image",
-    label: "ساخت تصویر",
-    hint: "چه تصویری بسازم؟",
-    enabled: false,
-    icon: <ImageIcon />,
-  },
-  {
-    id: "learn",
-    label: "کمک آموزشی",
-    hint: "چه چیزی یاد بگیریم؟",
-    enabled: true,
-    icon: <LearnIcon />,
-  },
-  {
-    id: "product",
-    label: "پیدا کردن محصول",
-    hint: "دنبال چه محصولی هستی؟",
-    enabled: true,
-    icon: <BagIcon />,
-  },
-  {
-    id: "property",
-    label: "جستجوی ملک",
-    hint: "دنبال چه ملکی هستی؟",
-    enabled: true,
-    icon: <HomeIcon />,
-  },
-  {
-    id: VIDEO_MODE_ID,
-    label: VIDEO_TEXT.label,
-    hint: VIDEO_TEXT.hint,
-    enabled: true,
-    wide: true,
-    icon: <VideoIcon />,
-  },
-];
-
-const DIAMOND_FADE_MASK =
-  "radial-gradient(ellipse at center, #000 58%, transparent 100%)";
+const VIDEO_ACTION: ModeAction = {
+  id: VIDEO_MODE_ID,
+  label: VIDEO_TEXT.label,
+  hint: VIDEO_TEXT.hint,
+  icon: <VideoIcon />,
+};
 
 const SEARCH_GLOW_CSS = `
 @keyframes md-search-glow {
@@ -1287,8 +1235,7 @@ export default function ChatScreen() {
   const choicesActiveId =
     !isSending && !isStreaming && lastAssistant ? lastAssistant.id : null;
 
-  const activeAction =
-    QUICK_ACTIONS.find((action) => action.id === activeId) ?? null;
+  const activeAction = activeId === VIDEO_ACTION.id ? VIDEO_ACTION : null;
 
   const scrollToBottom = useCallback((): void => {
     const element = mainRef.current;
@@ -1827,12 +1774,8 @@ export default function ChatScreen() {
     shiftHeldRef.current = event.shiftKey;
   };
 
-  const handleQuickAction = (action: QuickAction) => {
-    if (!action.enabled) {
-      return;
-    }
-
-    setActiveId(action.id === "ask" ? null : action.id);
+  const handleVideoLink = () => {
+    setActiveId(VIDEO_ACTION.id);
     inputRef.current?.focus();
   };
 
@@ -2026,65 +1969,7 @@ export default function ChatScreen() {
             )}
           </ul>
         ) : (
-          <div className="flex min-h-full flex-col items-center justify-between gap-3 pb-2 text-center">
-            <div className="-mt-4 flex flex-col items-center gap-3">
-              <div
-                style={{
-                  WebkitMaskImage: DIAMOND_FADE_MASK,
-                  maskImage: DIAMOND_FADE_MASK,
-                }}
-              >
-                <DiamondMark size={92} />
-              </div>
-
-              <div>
-                <h1 className="text-2xl font-bold leading-tight">
-                  Hello, I'm <span className="text-primary">Mass Diamond</span>
-                </h1>
-                <p className="mt-1.5 text-sm text-text-subtle">
-                  Your Intelligent Assistant for a Bigger Tomorrow
-                </p>
-                <p
-                  dir="rtl"
-                  className="mx-auto mt-2 max-w-xs text-xs leading-5 text-text-subtle"
-                >
-                  سؤال بپرس، یاد بگیر، محصول و ملک پیدا کن. پیامت را در کادر
-                  پایین بنویس.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid w-full max-w-md grid-cols-2 gap-2.5">
-              {QUICK_ACTIONS.map((action) => (
-                <button
-                  key={action.id}
-                  type="button"
-                  onClick={() => handleQuickAction(action)}
-                  disabled={!action.enabled}
-                  className={`md-glass flex items-center gap-2 rounded-2xl px-3.5 py-2.5 text-[13px] text-text transition-colors duration-180 hover:border-[rgba(57,255,136,0.4)] disabled:cursor-not-allowed ${
-                    action.wide ? "col-span-2 justify-center" : ""
-                  } ${
-                    action.highlight
-                      ? "md-search-highlight disabled:opacity-90"
-                      : "disabled:opacity-40"
-                  }`}
-                >
-                  <span className="shrink-0 text-primary">{action.icon}</span>
-                  <span className="min-w-0 flex-1 text-start">
-                    <span className="block truncate">{action.label}</span>
-                    {summaryFor(action.id) && (
-                      <span
-                        dir="rtl"
-                        className="mt-0.5 line-clamp-2 block text-[11px] leading-4 text-text-subtle"
-                      >
-                        {summaryFor(action.id)}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <EntryIntro onVideo={handleVideoLink} />
         )}
       </main>
 
@@ -2374,62 +2259,6 @@ function DownIcon() {
     <svg {...iconProps()}>
       <path d="M12 5v14" />
       <path d="m6 13 6 6 6-6" />
-    </svg>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="M4 5h16v11H8l-4 4V5Z" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg {...iconProps()}>
-      <circle cx="10.5" cy="10.5" r="7" />
-      <ellipse cx="10.5" cy="10.5" rx="3" ry="7" />
-      <path d="M3.5 10.5h14" />
-      <path d="m20.5 20.5-5.1-5.1" />
-    </svg>
-  );
-}
-
-function ImageIcon() {
-  return (
-    <svg {...iconProps()}>
-      <rect x="3" y="4" width="18" height="15" rx="2" />
-      <circle cx="9" cy="10" r="1.6" />
-      <path d="m4 17 5-5 4 4 3-3 4 4" />
-    </svg>
-  );
-}
-
-function LearnIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="M3 8 12 4l9 4-9 4-9-4Z" />
-      <path d="M7 10.5v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4" />
-    </svg>
-  );
-}
-
-function BagIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="M6 8h12l-1 12H7L6 8Z" />
-      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-    </svg>
-  );
-}
-
-function HomeIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="m4 11 8-7 8 7" />
-      <path d="M6 10v9h12v-9" />
     </svg>
   );
 }
