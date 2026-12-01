@@ -36,12 +36,6 @@ import {
 import VideoIcon from "../../features/video/VideoIcon";
 import FilmCard from "../../features/video/FilmCard";
 import VideoCard from "../../features/video/VideoCard";
-import VideoModelPicker from "../../features/video/VideoModelPicker";
-import {
-  useVideoModelChoice,
-  useVideoModels,
-} from "../../features/video/useVideoModels";
-import { modelToSend } from "../../features/video/videoModels";
 import { parseFilmCard, type FilmCardData } from "../../features/video/filmCard";
 import { parseVideoCard, type VideoCardData } from "../../features/video/videoCard";
 import {
@@ -1165,10 +1159,6 @@ export default function ChatScreen() {
   const [activeId, setActiveId] = useState<string | null>(() =>
     initialModeId(window.location.pathname),
   );
-  // The video model chooser: the list is loaded only while the video mode is
-  // on, and the pick is kept on this device.
-  const videoModels = useVideoModels(activeId === VIDEO_MODE_ID);
-  const videoModelChoice = useVideoModelChoice(videoModels.models);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [showJump, setShowJump] = useState(false);
   const [photos, setPhotos] = useState<readonly AttachedPhoto[]>([]);
@@ -1617,15 +1607,9 @@ export default function ChatScreen() {
 
     setActiveId((current) => modeAfterSending(current));
 
-    // "auto" is not sent: the engine then chooses.
-    const sentVideoModel = sentMode
-      ? modelToSend(videoModelChoice.choice)
-      : null;
-
     await sendMessage(text, {
       photos: attached,
       ...(sentMode ? { mode: sentMode } : {}),
-      ...(sentVideoModel ? { videoModel: sentVideoModel } : {}),
       ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}),
     });
   };
@@ -2034,13 +2018,6 @@ export default function ChatScreen() {
                   ×
                 </button>
               </span>
-              {activeId === VIDEO_MODE_ID && (
-                <VideoModelPicker
-                  models={videoModels.models}
-                  value={videoModelChoice.choice}
-                  onChange={videoModelChoice.choose}
-                />
-              )}
             </div>
           )}
 
