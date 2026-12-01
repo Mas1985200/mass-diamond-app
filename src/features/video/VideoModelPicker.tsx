@@ -6,15 +6,11 @@
 // the models the list shows what a video costs (the server's price per second
 // for each quality) and how long a video usually takes. When the person's
 // credits can be read, the list also says how many are left this month.
-// Next to the chooser sits the "make a film" button: it opens the on-device film
-// studio (photos from the phone become a film, free and unlimited). The studio
-// is loaded only when the button is pressed, and drawn on the page itself so the
-// glass of the message box cannot shrink it.
+// There is no separate "make a film" button: making a film from the person's
+// own photos is part of the one "make a video" link and is reached from the
+// chat itself (the film card the director shows).
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-
-import { STUDIO_TEXT } from "./studio/studioTexts.ts";
+import { useEffect, useRef, useState } from "react";
 
 import { useVideoCredits } from "./useVideoCredits.ts";
 import { useVideoPrices } from "./useVideoModels.ts";
@@ -35,15 +31,12 @@ interface VideoModelPickerProps {
 
 const TEXT = MODEL_TEXT.fa;
 
-const FilmMakerPanel = lazy(() => import("./studio/FilmMakerPanel.tsx"));
-
 export default function VideoModelPicker({
   models,
   value,
   onChange,
 }: VideoModelPickerProps) {
   const [open, setOpen] = useState(false);
-  const [studioOpen, setStudioOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const prices = useVideoPrices();
   // Asked each time the list opens, so the number is fresh when it is read.
@@ -173,23 +166,6 @@ export default function VideoModelPicker({
           )}
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={() => setStudioOpen(true)}
-        dir="rtl"
-        className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-text-subtle transition-colors hover:text-primary"
-      >
-        {STUDIO_TEXT.fa.title}
-      </button>
-
-      {studioOpen &&
-        createPortal(
-          <Suspense fallback={null}>
-            <FilmMakerPanel lang="fa" onClose={() => setStudioOpen(false)} />
-          </Suspense>,
-          document.body,
-        )}
     </>
   );
 }
