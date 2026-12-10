@@ -4,9 +4,7 @@ import { createRateLimiter, createReplayGuard } from "./usage.ts";
 const GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 
-// Best accuracy model available for free
 const DEFAULT_MODEL = "whisper-large-v3";
-// Conservative repair model (doesn't over-correct)
 const DEFAULT_FIX_MODEL = "openai/gpt-oss-120b";
 const FALLBACK_FIX_MODEL = "openai/gpt-oss-20b";
 
@@ -24,43 +22,36 @@ const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 const MAX_TEXT_CHARS = 4_000;
 
 const MAX_CONTEXT_CHARS = 600;
-const ECHO_MIN_CHARS = 12;
-
-const NO_SPEECH_PROBABILITY = 0.6;
-const LOW_AVERAGE_LOGPROB = -1;
-const MAX_COMPRESSION_RATIO = 2.4;
-const NO_QUALITY = -10;
 
 const FIX_ATTEMPT_TIMEOUT_MS = 8_000;
 const FIX_TOTAL_BUDGET_MS = 12_000;
 const FIX_MIN_ATTEMPT_MS = 1_500;
 const FIX_MIN_CHARS = 3;
 const FIX_MAX_CHARS = 1_200;
-const FIX_MAX_CHANGE = 0.55; // Allow more changes for spelling corrections
+const FIX_MAX_CHANGE = 0.55;
 const FIX_MAX_OUTPUT_TOKENS = 2_500;
 
-// STRONGER PROMPT specifically for Persian and multilingual accuracy
-const FIX_INSTRUCTION = [
-  "You are an expert speech-to-text corrector. The text inside <transcript> is what a person said.",
-  "Your job is to fix ALL recognition mistakes and spelling errors, but keep the EXACT meaning and language.",
-  "",
-  "FIX THESE ISSUES:",
-  "1. Persian: Fix Arabic letters (ي → ی, ك → ک, ة → ه).",
-  "2. Persian: Add correct half-spaces (e.g., 'میخوام' → 'می‌خوام', 'کتابها' → 'کتاب‌ها').",
-  "3. Persian: Use correct Persian punctuation (، and .).",
-  "4. All languages: Fix spelling mistakes (compare phonetically - 'دنیا' vs 'دونیا', 'خونواده' vs 'خانواده').",
-  "5. All languages: Add proper punctuation and capitalization.",
-  "",
-  "KEEP UNCHANGED:",
-  "- Colloquial/informal speech (never make it formal).",
-  "- Word order and sentence structure.",
-  "- Numbers written as digits (like '2' not 'two').",
-  "",
-  "An optional <context> has previous messages. Use it ONLY to find the correct spelling of names or technical terms. Never copy sentences from it.",
-  "Output ONLY the corrected text, nothing else.",
-].join("\n");
+// 1. ANTI-HALLUCINATION FILTER (Common Whisper lies)
+const HALLUCINATION_PHRASES = [
+  "thank you for watching",
+  "subscribe to my channel",
+  "please subscribe",
+  "amara.org",
+  "subtitles by",
+  "transcribed by",
+  "thanks for watching",
+  "شاد باشید و پیروز",
+  "ممنون از تماشای شما",
+  "لطفا سابسکرایب کنید",
+  "زیرنویس توسط",
+];
 
-// PRE-PROCESSING: Fix the most common Whisper errors for Persian before sending to repair
+function isHallucination(text: string): boolean {
+  const lower = text.toLowerCase();
+  return HALLUCINATION_PHRASES.some((phrase) => lower.includes(phrase) && text.length < 50);
+}
+
+// 2. PERSIAN PRE-PROCESSING
 function preprocessPersian(text: string, lang: string): string {
   if (lang !== "fa") return text;
   return text
@@ -70,6 +61,35 @@ function preprocessPersian(text: string, lang: string): string {
     .replace(/\u0623|\u0625|\u0622/g, "\u0627") // أ إ آ → ا
     .replace(/\u0640/g, ""); // remove tatweel
 }
+
+// 3. LANGUAGE-SPECIFIC PROMPTS (Stop the model from switching to English)
+function getPromptForLanguage(lang: string): string {
+  switch (lang) {
+    case "fa": return "این یک پیام صوتی فارسی است.";
+    case "en": return "This is an English voice message.";
+    case "zh": return "这是一条中文语音消息。";
+    case "hi": return "यह एक हिंदी वॉयस संदेश है।";
+    default: return "";
+  }
+}
+
+const FIX_INSTRUCTION = [
+  "You are an expert speech-to-text corrector. The text inside <transcript> is what a person said.",
+  "Your job is to fix ALL recognition mistakes and spelling errors, but keep the EXACT meaning and language.",
+  "",
+  "FIX THESE ISSUES:",
+  "1. Persian: Fix Arabic letters (ي → ی, ك → ک, ة → ه).",
+  "2. Persian: Add correct half-spaces (e.g., 'میخوام' → 'می‌خوام', 'کتابها' → 'کتاب‌ها').",
+  "3. Persian: Use correct Persian punctuation (، and .).",
+  "4. All languages: Fix spelling mistakes (compare phonetically - 'دنیا' vs 'دونیا').",
+  "5. All languages: Add proper punctuation and capitalization.",
+  "",
+  "KEEP UNCHANGED:",
+  "- Colloquial/informal speech (never make it formal).",
+  "- Word order and sentence structure.",
+  "",
+  "Output ONLY the corrected text, nothing else.",
+].join("\n");
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -110,22 +130,6 @@ function readContext(value: FormDataEntryValue | null): string {
   return tail(clean(value.replace(/[<>]/g, " ")), MAX_CONTEXT_CHARS);
 }
 
-function echoesHint(text: string, hint: string): boolean {
-  const heard = clean(text);
-  return hint.length > 0 && heard.length >= ECHO_MIN_CHARS && hint.includes(heard);
-}
-
-function expectedLanguageName(code: string): string {
-  try {
-    return (new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? "").toLowerCase();
-  } catch { return ""; }
-}
-
-function isExpectedLanguage(detected: string, code: string): boolean {
-  if (!detected) return false;
-  return detected === code || detected === expectedLanguageName(code);
-}
-
 async function signedInUserId(request: Request): Promise<string | null> {
   const header = request.headers.get("Authorization") ?? "";
   const token = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim();
@@ -164,7 +168,7 @@ async function callWhisper(apiKey: string, audio: File, fileName: string, model:
   upstream.append("file", new File([audio], fileName, { type: audio.type }));
   upstream.append("model", model);
   upstream.append("response_format", "verbose_json");
-  upstream.append("temperature", "0"); // 0 = precision
+  upstream.append("temperature", "0");
 
   if (forcedLanguage) upstream.append("language", forcedLanguage);
   if (hint) upstream.append("prompt", hint);
@@ -190,35 +194,29 @@ interface Heard {
   readonly total: number;
   readonly kept: number;
   readonly dropped: number;
-  readonly maxNoSpeech: number;
-  readonly lastNoSpeech: number;
-  readonly lastLogprob: number;
   readonly language: string;
-  readonly quality: number;
 }
 
 function numberOr(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-function round2(value: number): number { return Math.round(value * 100) / 100; }
-
 function emptyHeard(language: string): Heard {
-  return { text: "", total: 0, kept: 0, dropped: 0, maxNoSpeech: 0, lastNoSpeech: 0, lastLogprob: 0, language, quality: NO_QUALITY };
+  return { text: "", total: 0, kept: 0, dropped: 0, language };
 }
 
-function readTranscript(result: unknown): Heard {
-  if (typeof result !== "object" || result === null) return emptyHeard("");
+function readTranscript(result: unknown, expectedLang: string): Heard {
+  if (typeof result !== "object" || result === null) return emptyHeard(expectedLang);
 
   const record = result as { text?: unknown; segments?: unknown; language?: unknown };
-  const language = typeof record.language === "string" ? record.language.trim().toLowerCase().slice(0, 40) : "";
+  const language = typeof record.language === "string" ? record.language.trim().toLowerCase().slice(0, 40) : expectedLang;
   const whole = typeof record.text === "string" ? clean(record.text).slice(0, MAX_TEXT_CHARS) : "";
   const raw = Array.isArray(record.segments) ? record.segments : [];
 
-  if (raw.length === 0) return { ...emptyHeard(language), text: whole, quality: whole ? 0 : NO_QUALITY };
+  if (raw.length === 0) return { ...emptyHeard(language), text: whole };
 
   const pieces: string[] = [];
-  let maxNoSpeech = 0; let dropped = 0; let lastNoSpeech = 0; let lastLogprob = 0; let weightedLogprob = 0; let weight = 0;
+  let dropped = 0;
 
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
@@ -228,43 +226,30 @@ function readTranscript(result: unknown): Heard {
     const logprob = numberOr(segment.avg_logprob, 0);
     const compression = numberOr(segment.compression_ratio, 0);
 
-    maxNoSpeech = Math.max(maxNoSpeech, noSpeech);
-    lastNoSpeech = noSpeech;
-    lastLogprob = logprob;
-
-    // Less aggressive filtering - keep segments even if slightly uncertain
-    const silent = noSpeech > 0.85 && logprob < -1.5;
-    const looping = compression > 3.0;
+    // Stronger silence filter
+    const silent = noSpeech > 0.7 && logprob < -0.8;
+    const looping = compression > 2.5;
 
     if (silent || looping) { dropped += 1; continue; }
 
     const text = typeof segment.text === "string" ? clean(segment.text) : "";
-    if (text) {
-      const size = Math.max(1, text.length);
-      pieces.push(text);
-      weightedLogprob += logprob * size;
-      weight += size;
-    }
+    if (text) pieces.push(text);
   }
 
-  return {
-    text: clean(pieces.join(" ")).slice(0, MAX_TEXT_CHARS),
-    total: raw.length, kept: pieces.length, dropped, maxNoSpeech: round2(maxNoSpeech),
-    lastNoSpeech: round2(lastNoSpeech), lastLogprob: round2(lastLogprob), language,
-    quality: weight > 0 ? round2(weightedLogprob / weight) : NO_QUALITY,
-  };
+  const finalText = clean(pieces.join(" ")).slice(0, MAX_TEXT_CHARS);
+  
+  // Apply hallucination filter to the final joined text
+  if (isHallucination(finalText)) {
+    return { text: "", total: raw.length, kept: 0, dropped: raw.length, language };
+  }
+
+  return { text: finalText, total: raw.length, kept: pieces.length, dropped, language };
 }
 
 type Step = { readonly ok: true; readonly heard: Heard } | { readonly ok: false; readonly response: Response };
 
 async function listen(requestId: string, apiKey: string, audio: File, fileName: string, model: string, forcedLanguage: string, hint: string): Promise<Step> {
-  let outcome = await callWhisper(apiKey, audio, fileName, model, forcedLanguage, hint);
-
-  if (hint && outcome.kind === "response" && outcome.response.status === 400) {
-    console.error(`transcribe ${requestId}: hint refused, retrying without`);
-    await outcome.response.body?.cancel().catch(() => undefined);
-    outcome = await callWhisper(apiKey, audio, fileName, model, forcedLanguage, "");
-  }
+  const outcome = await callWhisper(apiKey, audio, fileName, model, forcedLanguage, hint);
 
   if (outcome.kind === "timeout") {
     console.error(`transcribe ${requestId}: speech service timed out`);
@@ -292,29 +277,11 @@ async function listen(requestId: string, apiKey: string, audio: File, fileName: 
     return { ok: false, response: badInput ? fail(requestId, 422, "UNSUPPORTED_AUDIO", "The recording could not be read.", false) : fail(requestId, 502, "PROVIDER_ERROR", "The speech service failed.", true) };
   }
 
-  return { ok: true, heard: readTranscript(await response.json().catch(() => null)) };
+  return { ok: true, heard: readTranscript(await response.json().catch(() => null), forcedLanguage) };
 }
 
-function editRatio(a: string, b: string): number {
-  const left = Array.from(a.normalize("NFC"));
-  const right = Array.from(b.normalize("NFC"));
-  if (left.length === 0 || right.length === 0) return left.length === right.length ? 0 : 1;
-
-  let previous: number[] = Array.from({ length: right.length + 1 }, (_, index) => index);
-
-  for (let i = 1; i <= left.length; i += 1) {
-    const current: number[] = [i];
-    for (let j = 1; j <= right.length; j += 1) {
-      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
-      current.push(Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost));
-    }
-    previous = current;
-  }
-  return (previous[right.length] ?? 0) / Math.max(left.length, right.length);
-}
-
-interface Repaired { readonly text: string; readonly fixed: boolean; readonly change: number; readonly model: string; }
-function unchanged(text: string, model: string, change = 0): Repaired { return { text, fixed: false, change, model }; }
+interface Repaired { readonly text: string; readonly fixed: boolean; readonly model: string; }
+function unchanged(text: string, model: string): Repaired { return { text, fixed: false, model }; }
 
 function fixModels(): string[] {
   const configured = Deno.env.get("GROQ_STT_FIX_MODEL")?.trim() ?? "";
@@ -325,18 +292,14 @@ function fixModels(): string[] {
 
 type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly kind: "failed" };
 
-async function askFixModel(model: string, raw: string, context: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
-  const userContent = context
-    ? `<context>${context}</context>\n<transcript>${raw}</transcript>`
-    : `<transcript>${raw}</transcript>`;
-
+async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
     model,
     temperature: 0,
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
     messages: [
       { role: "system", content: FIX_INSTRUCTION },
-      { role: "user", content: userContent },
+      { role: "user", content: `<transcript>${raw}</transcript>` },
     ],
   };
 
@@ -375,7 +338,7 @@ async function askFixModel(model: string, raw: string, context: string, apiKey: 
   } finally { clearTimeout(timer); }
 }
 
-async function repairTranscript(raw: string, context: string, apiKey: string): Promise<Repaired> {
+async function repairTranscript(raw: string, apiKey: string): Promise<Repaired> {
   const models = fixModels();
   if (models.length === 0 || raw.length < FIX_MIN_CHARS || raw.length > FIX_MAX_CHARS) return unchanged(raw, "none");
 
@@ -387,13 +350,10 @@ async function repairTranscript(raw: string, context: string, apiKey: string): P
     if (left < FIX_MIN_ATTEMPT_MS) break;
 
     lastModel = model;
-    const answer = await askFixModel(model, raw, context, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
+    const answer = await askFixModel(model, raw, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
     if (answer.kind === "failed") continue;
 
-    const change = round2(editRatio(raw, answer.text));
-    if (change > FIX_MAX_CHANGE) return unchanged(raw, model, change);
-
-    return { text: answer.text, fixed: answer.text !== raw, change, model };
+    return { text: answer.text, fixed: answer.text !== raw, model };
   }
 
   return unchanged(raw, lastModel);
@@ -424,50 +384,28 @@ function readClientRequestId(value: FormDataEntryValue | null): string {
 const limiter = createRateLimiter(readLimit(), RATE_WINDOW_MS);
 const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (snapshot) => snapshot.status === 200);
 
-async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
-  // CRITICAL FIX: NO HINT to Whisper (it causes language confusion)
-  const hint = ""; 
+async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
 
-  // First call: auto-detect language (no forced language)
-  const first = await listen(requestId, apiKey, audio, name, model, "", hint);
+  // CRITICAL FIX: Force the language and use a prompt to prevent hallucinations
+  const forcedLang = expected || "fa"; // Default to Persian if unknown
+  const prompt = getPromptForLanguage(forcedLang);
 
+  const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
   if (!first.ok) return await snapshotOf(first.response);
 
-  let heard = first.heard;
-  let usedExpected = false;
-  let qualityExpected: number | null = null;
+  let heardText = first.heard.text;
+  
+  // Pre-process Persian text
+  heardText = preprocessPersian(heardText, forcedLang);
 
-  // Only force language if the expected is very confident it's different
-  if (expected && first.heard.text && !isExpectedLanguage(first.heard.language, expected)) {
-    // Only try the expected language if it's a high-confidence detection
-    if (first.heard.quality > 0.5) {
-      const second = await listen(requestId, apiKey, audio, name, model, expected, hint);
-      if (second.ok) {
-        qualityExpected = second.heard.quality;
-        // Only prefer expected if it's noticeably better
-        if (second.heard.quality > first.heard.quality + 0.5) {
-          heard = second.heard;
-          usedExpected = true;
-        }
-      }
-    }
-  }
-
-  const echo = echoesHint(heard.text, hint);
-  const heardText = echo ? "" : heard.text;
-
-  // Persian pre-processing (fix Arabic chars) BEFORE repair
-  const preprocessed = preprocessPersian(heardText, heard.language || expected);
-  const repaired = preprocessed ? await repairTranscript(preprocessed, context, apiKey) : unchanged("", "none");
+  const repaired = heardText ? await repairTranscript(heardText, apiKey) : unchanged("", "none");
 
   console.log(
     JSON.stringify({
-      event: "transcribe", requestId, model, bytes: audio.size, mime: audio.type.slice(0, 40),
-      expected: expected || "none", detected: first.heard.language || "unknown", usedExpected,
-      qualityDetected: first.heard.quality, qualityExpected, hintUsed: false,
-      contextChars: context.length, echo, segments: heard.total, kept: heard.kept, dropped: heard.dropped,
-      chars: repaired.text.length, repairModel: repaired.model, repaired: repaired.fixed, change: repaired.change,
+      event: "transcribe", requestId, model, bytes: audio.size,
+      expected: forcedLang, detected: first.heard.language || "unknown",
+      chars: repaired.text.length, repaired: repaired.fixed,
     }),
   );
 
@@ -490,9 +428,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return fail(requestId, 500, "INTERNAL_ERROR", "Speech service is not configured.", false);
     }
 
-    const declared = Number(request.headers.get("Content-Length") ?? "0");
-    if (Number.isFinite(declared) && declared > MAX_AUDIO_BYTES + 64 * 1024) return fail(requestId, 413, "AUDIO_TOO_LARGE", "The recording is too long.", false);
-
     let form: FormData;
     try { form = await request.formData(); } catch { return fail(requestId, 400, "BAD_REQUEST", "Send the recording as form data.", false); }
 
@@ -507,13 +442,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const rawLanguage = form.get("language");
     const expected = typeof rawLanguage === "string" && LANGUAGE_PATTERN.test(rawLanguage.trim().toLowerCase()) ? rawLanguage.trim().toLowerCase() : "";
 
-    const context = readContext(form.get("context"));
     const clientRequestId = readClientRequestId(form.get("request_id"));
 
     const work = async (): Promise<Snapshot> => {
       const decision = limiter.check(userId);
       if (!decision.allowed) return await snapshotOf(fail(requestId, 429, "RATE_LIMITED", "Too many voice requests. Try again shortly.", true, { "Retry-After": String(decision.retryAfterSeconds) }));
-      return await transcribeRecording(requestId, apiKey, audio, name, expected, context);
+      return await transcribeRecording(requestId, apiKey, audio, name, expected);
     };
 
     const snapshot = clientRequestId ? await replay.run(`${userId}:${clientRequestId}`, work) : await work();
