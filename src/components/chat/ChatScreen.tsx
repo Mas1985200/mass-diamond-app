@@ -1,16 +1,7 @@
 // src/components/chat/ChatScreen.tsx
-// The main chat interface, fully connected to i18n and the new EntryIntro capabilities.
-
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-  type WheelEvent,
+  useCallback, useEffect, useRef, useState,
+  type ChangeEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type WheelEvent,
 } from "react";
 import { createPortal } from "react-dom";
 
@@ -31,29 +22,18 @@ import SourcesCard from "./SourcesCard";
 import { parseSourcesCard, type SourcesCardData } from "./sourcesCard";
 import PhotoStrip, { MessageThumbs } from "./PhotoStrip";
 import AttachSheet from "./AttachSheet";
-import {
-  MAX_PHOTOS,
-  addImages,
-  type AttachErrorCode,
-  type AttachedPhoto,
-} from "../../lib/imageAttach";
+import { MAX_PHOTOS, addImages, type AttachErrorCode, type AttachedPhoto } from "../../lib/imageAttach";
 import VideoIcon from "../../features/video/VideoIcon";
 import FilmCard from "../../features/video/FilmCard";
 import VideoCard from "../../features/video/VideoCard";
 import { parseFilmCard, type FilmCardData } from "../../features/video/filmCard";
 import { parseVideoCard, type VideoCardData } from "../../features/video/videoCard";
 import {
-  VIDEO_MODE_ID,
-  VIDEO_TEXT,
-  initialModeId,
-  isVideoBlocked,
-  modeAfterLeavingChat,
-  modeAfterSending,
-  pathForMode,
+  VIDEO_MODE_ID, VIDEO_TEXT, initialModeId, isVideoBlocked,
+  modeAfterLeavingChat, modeAfterSending, pathForMode,
 } from "../../features/video/videoMode";
 
-const ROUND_BUTTON_CLASS =
-  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors disabled:cursor-not-allowed disabled:opacity-40";
+const ROUND_BUTTON_CLASS = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 const STICK_THRESHOLD_PX = 80;
 const RESIZE_GRACE_MS = 400;
 const LOCATION_REFRESH_MS = 120_000;
@@ -67,156 +47,56 @@ const VOICE_ERROR_VISIBLE_MS = 6_000;
 const VOICE_CONTEXT_MESSAGES = 3;
 const VOICE_CONTEXT_MESSAGE_CHARS = 200;
 
-// Fallback translations for ChatScreen if not defined in i18n locales yet
 const CHAT_UI_TEXT = {
   fa: {
-    placeholder: "چطور می‌تونم کمکت کنم؟",
-    back: "بازگشت",
-    signOut: "خروج از حساب",
-    retry: "تلاش دوباره",
-    preparingPhoto: "در حال آماده‌سازی عکس…",
-    photoError: {
-      unsupported: "فقط فایل عکس قابل پیوست است.",
-      unreadable: "این عکس خوانده نشد. لطفاً عکس دیگری انتخاب کنید.",
-      limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس را می‌شود پیوست کرد.`,
-    },
-    cancelMode: "لغو انتخاب",
-    goToLast: "رفتن به آخرین پیام",
-    attachPhoto: "پیوست عکس",
-    send: "ارسال",
-    voiceChat: "گفتگوی صوتی",
+    placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج از حساب", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
+    photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد. لطفاً عکس دیگری انتخاب کنید.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس را می‌شود پیوست کرد.` },
+    cancelMode: "لغو انتخاب", goToLast: "رفتن به آخرین پیام", attachPhoto: "پیوست عکس", send: "ارسال", voiceChat: "گفتگوی صوتی",
     prompts: {
-      ask: "سلام! چطور می‌تونم امروز کمکت کنم؟",
-      web: "آخرین اخبار فناوری امروز چیه؟",
-      image: "یک تصویر حرفه‌ای و سینمایی از یک خودروی اسپرت در جاده‌ای در شب بساز.",
-      video: "",
-      learn: "می‌خوام برنامه‌نویسی پایتون یاد بگیرم. از کجا شروع کنم؟",
-      product: "بهترین گوشی هوشمند بازار رو پیدا کن و مقایسه کن.",
-      property: "یک آپارتمان دو خوابه خوب برای اجاره در تهران پیدا کن.",
-      ad: "برای یک کافه دنج، یک متن تبلیغاتی جذاب و کوتاه برای اینستاگرام بنویس.",
+      ask: "سلام! چطور می‌تونم امروز کمکت کنم؟", web: "آخرین اخبار فناوری امروز چیه؟", image: "یک تصویر حرفه‌ای و سینمایی از یک خودروی اسپرت در جاده‌ای در شب بساز.", video: "", learn: "می‌خوام برنامه‌نویسی پایتون یاد بگیرم. از کجا شروع کنم؟",
+      product: "بهترین گوشی هوشمند بازار رو پیدا کن و مقایسه کن.", property: "یک آپارتمان دو خوابه خوب برای اجاره در تهران پیدا کن.", ad: "برای یک کافه دنج، یک متن تبلیغاتی جذاب و کوتاه برای اینستاگرام بنویس.",
     }
   },
   en: {
-    placeholder: "How can I help you?",
-    back: "Back",
-    signOut: "Sign out",
-    retry: "Retry",
-    preparingPhoto: "Preparing photo...",
-    photoError: {
-      unsupported: "Only image files are supported.",
-      unreadable: "This photo could not be read. Please choose another.",
-      limit: `Maximum ${MAX_PHOTOS} photos can be attached.`,
-    },
-    cancelMode: "Cancel",
-    goToLast: "Go to last message",
-    attachPhoto: "Attach photo",
-    send: "Send",
-    voiceChat: "Voice chat",
+    placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
+    photoError: { unsupported: "Only image files are supported.", unreadable: "This photo could not be read. Please choose another.", limit: `Maximum ${MAX_PHOTOS} photos can be attached.` },
+    cancelMode: "Cancel", goToLast: "Go to last message", attachPhoto: "Attach photo", send: "Send", voiceChat: "Voice chat",
     prompts: {
-      ask: "Hello! How can I help you today?",
-      web: "What's the latest technology news today?",
-      image: "Generate a professional cinematic image of a sports car on a night road.",
-      video: "",
-      learn: "I want to learn Python programming. Where should I start?",
-      product: "Find the best smartphones on the market and compare them.",
-      property: "Find a good 2-bedroom apartment for rent in Tehran.",
-      ad: "Write a catchy Instagram ad for a cozy cafe.",
+      ask: "Hello! How can I help you today?", web: "What's the latest technology news today?", image: "Generate a professional cinematic image of a sports car on a night road.", video: "", learn: "I want to learn Python programming. Where should I start?",
+      product: "Find the best smartphones on the market and compare them.", property: "Find a good 2-bedroom apartment for rent in Tehran.", ad: "Write a catchy Instagram ad for a cozy cafe.",
     }
   },
   zh: {
-    placeholder: "我能帮你什么忙？",
-    back: "返回",
-    signOut: "退出登录",
-    retry: "重试",
-    preparingPhoto: "正在准备照片...",
-    photoError: {
-      unsupported: "仅支持图片文件。",
-      unreadable: "无法读取此照片，请选择其他照片。",
-      limit: `最多可附加 ${MAX_PHOTOS} 张照片。`,
-    },
-    cancelMode: "取消",
-    goToLast: "去最后一条消息",
-    attachPhoto: "附加照片",
-    send: "发送",
-    voiceChat: "语音聊天",
+    placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出登录", retry: "重试", preparingPhoto: "正在准备照片...",
+    photoError: { unsupported: "仅支持图片文件。", unreadable: "无法读取此照片，请选择其他照片。", limit: `最多可附加 ${MAX_PHOTOS} 张照片。` },
+    cancelMode: "取消", goToLast: "去最后一条消息", attachPhoto: "附加照片", send: "发送", voiceChat: "语音聊天",
     prompts: {
-      ask: "你好！今天我能帮你什么忙？",
-      web: "今天的最新科技新闻是什么？",
-      image: "生成一张夜间公路上跑车的专业电影感图像。",
-      video: "",
-      learn: "我想学习Python编程，应该从哪里开始？",
-      product: "找到市场上最好的智能手机并进行比较。",
-      property: "在德黑兰找一套适合出租的两居室公寓。",
-      ad: "为一家舒适的咖啡馆写一条吸引人的Instagram广告。",
+      ask: "你好！今天我能帮你什么忙？", web: "今天的最新科技新闻是什么？", image: "生成一张夜间公路上跑车的专业电影感图像。", video: "", learn: "我想学习Python编程，应该从哪里开始？",
+      product: "找到市场上最好的智能手机并进行比较。", property: "在德黑兰找一套适合出租的两居室公寓。", ad: "为一家舒适的咖啡馆写一条吸引人的Instagram广告。",
     }
   },
   hi: {
-    placeholder: "मैं आपकी क्या मदद कर सकता हूँ?",
-    back: "वापस",
-    signOut: "साइन आउट",
-    retry: "पुनः प्रयास करें",
-    preparingPhoto: "फोटो तैयार की जा रही है...",
-    photoError: {
-      unsupported: "केवल छवि फ़ाइलें समर्थित हैं।",
-      unreadable: "यह फोटो पढ़ी नहीं जा सकी। कृपया दूसरी चुनें।",
-      limit: `अधिकतम ${MAX_PHOTOS} फोटो संलग्न की जा सकती हैं।`,
-    },
-    cancelMode: "रद्द करें",
-    goToLast: "अंतिम संदेश पर जाएं",
-    attachPhoto: "फोटो संलग्न करें",
-    send: "भेजें",
-    voiceChat: "वॉयस चैट",
+    placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास करें", preparingPhoto: "फोटो तैयार की जा रही है...",
+    photoError: { unsupported: "केवल छवि फ़ाइलें समर्थित हैं।", unreadable: "यह फोटो पढ़ी नहीं जा सकी। कृपया दूसरी चुनें।", limit: `अधिकतम ${MAX_PHOTOS} फोटो संलग्न की जा सकती हैं।` },
+    cancelMode: "रद्द करें", goToLast: "अंतिम संदेश पर जाएं", attachPhoto: "फोटो संलग्न करें", send: "भेजें", voiceChat: "वॉयस चैट",
     prompts: {
-      ask: "नमस्ते! आज मैं आपकी क्या मदद कर सकता हूँ?",
-      web: "आज की नवीनतम तकनीकी खबरें क्या हैं?",
-      image: "रात की सड़क पर एक स्पोर्ट्स कार की पेशेवर सिनेमाई छवि बनाएं।",
-      video: "",
-      learn: "मैं पायथन प्रोग्रामिंग सीखना चाहता हूँ। मुझे कहाँ से शुरू करना चाहिए?",
-      product: "बाजार में सबसे अच्छे स्मार्टफोन खोजें और उनकी तुलना करें।",
-      property: "तेहरान में किराए के लिए एक अच्छा 2-बेडरूम अपार्टमेंट खोजें।",
-      ad: "एक आरामदायक कैफे के लिए एक आकर्षक इंस्टाग्राम विज्ञापन लिखें।",
+      ask: "नमस्ते! आज मैं आपकी क्या मदद कर सकता हूँ?", web: "आज की नवीनतम तकनीकी खबरें क्या हैं?", image: "रात की सड़क पर एक स्पोर्ट्स कार की पेशेवर सिनेमाई छवि बनाएं।", video: "", learn: "मैं पायथन प्रोग्रामिंग सीखना चाहता हूँ। मुझे कहाँ से शुरू करना चाहिए?",
+      product: "बाजार में सबसे अच्छे स्मार्टफोन खोजें और उनकी तुलना करें।", property: "तेहरान में किराए के लिए एक अच्छा 2-बेडरूम अपार्टमेंट खोजें।", ad: "एक आरामदायक कैफे के लिए एक आकर्षक इंस्टाग्राम विज्ञापन लिखें।",
     }
   }
 };
 
-interface PickedAnswers {
-  readonly messageId: string;
-  readonly answers: readonly (string | null)[];
-}
+interface PickedAnswers { readonly messageId: string; readonly answers: readonly (string | null)[]; }
+interface ModeAction { readonly id: string; readonly label: string; readonly hint: string; readonly icon: ReactNode; }
 
-interface ModeAction {
-  readonly id: string;
-  readonly label: string;
-  readonly hint: string;
-  readonly icon: ReactNode;
-}
-
-const VIDEO_ACTION: ModeAction = {
-  id: VIDEO_MODE_ID,
-  label: VIDEO_TEXT.label,
-  hint: VIDEO_TEXT.hint,
-  icon: <VideoIcon />,
-};
+const VIDEO_ACTION: ModeAction = { id: VIDEO_MODE_ID, label: VIDEO_TEXT.label, hint: VIDEO_TEXT.hint, icon: <VideoIcon /> };
 
 const SEARCH_GLOW_CSS = `
-@keyframes md-search-glow {
-  0%, 100% { box-shadow: 0 0 10px rgba(57,255,136,0.18); }
-  50% { box-shadow: 0 0 22px rgba(57,255,136,0.42); }
-}
-.md-search-highlight {
-  background: linear-gradient(135deg, rgba(57,255,136,0.20), rgba(57,255,136,0.04));
-  border-color: rgba(57,255,136,0.55);
-  animation: md-search-glow 2.6s ease-in-out infinite;
-}
-@keyframes md-thinking {
-  0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
-  40% { opacity: 1; transform: scale(1); }
-}
+@keyframes md-search-glow { 0%, 100% { box-shadow: 0 0 10px rgba(57,255,136,0.18); } 50% { box-shadow: 0 0 22px rgba(57,255,136,0.42); } }
+.md-search-highlight { background: linear-gradient(135deg, rgba(57,255,136,0.20), rgba(57,255,136,0.04)); border-color: rgba(57,255,136,0.55); animation: md-search-glow 2.6s ease-in-out infinite; }
+@keyframes md-thinking { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); } 40% { opacity: 1; transform: scale(1); } }
 .md-thinking-dot { animation: md-thinking 1.2s ease-in-out infinite; }
-@keyframes md-rec {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.35; transform: scale(0.8); }
-}
+@keyframes md-rec { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 .md-rec-dot { animation: md-rec 1.1s ease-in-out infinite; }
 .md-second-hand { transition: transform 0.3s cubic-bezier(0.4, 2.2, 0.55, 1); }
 .md-gallery { scrollbar-width: none; }
@@ -226,25 +106,17 @@ const SEARCH_GLOW_CSS = `
 .md-prose li { padding-inline-start: 0.1rem !important; margin-block: 0.2rem !important; }
 .md-prose p, .md-prose li { line-height: 1.75 !important; }
 .md-prose p { margin-block: 0.4rem !important; }
-@media (prefers-reduced-motion: reduce) {
-  .md-search-highlight { animation: none; }
-  .md-thinking-dot { animation: none; opacity: 0.7; }
-  .md-rec-dot { animation: none; }
-  .md-second-hand { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .md-search-highlight { animation: none; } .md-thinking-dot { animation: none; opacity: 0.7; } .md-rec-dot { animation: none; } .md-second-hand { transition: none; } }
 `;
 
 type Lang = "fa" | "en";
-
 interface ClockCardData { readonly t: "clock"; readonly iso: string; readonly zone: string; readonly ref?: string; readonly label?: string; readonly lang: Lang; }
 interface PlaceItem { readonly name: string; readonly address: string; readonly lat: number; readonly lon: number; readonly km?: number; }
 interface PlacesCardData { readonly t: "places"; readonly lang: Lang; readonly items: readonly PlaceItem[]; }
-
 type CardData = ClockCardData | PlacesCardData | PhotosCardData | SourcesCardData | VideoCardData | FilmCardData;
 
 const MARKER_RE = /:::md-(?:clock~([^~\s]+)~([A-Za-z0-9_\/+-]+)~(fa|en)|card~([A-Za-z0-9_-]+)):::/g;
 const PENDING_MARKER_RE = /:{2,3}(?:m[^\n]*)?$/;
-
 type ContentPart = { readonly kind: "text"; readonly text: string } | { readonly kind: "card"; readonly card: CardData };
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null; }
@@ -254,16 +126,14 @@ function asLang(value: unknown): Lang { return value === "en" ? "en" : "fa"; }
 function parseCard(value: unknown): CardData | null {
   if (!isRecord(value)) return null;
   if (value.t === "clock") {
-    const iso = asText(value.iso, 40); const zone = asText(value.zone, 64);
-    if (!iso || !zone) return null;
+    const iso = asText(value.iso, 40); const zone = asText(value.zone, 64); if (!iso || !zone) return null;
     return { t: "clock", iso, zone, ref: asText(value.ref, 64) ?? undefined, label: asText(value.label, 80) ?? undefined, lang: asLang(value.lang) };
   }
   if (value.t === "places" && Array.isArray(value.items)) {
     const items: PlaceItem[] = [];
     for (const raw of value.items.slice(0, 3)) {
       if (!isRecord(raw)) continue;
-      const name = asText(raw.name, 80); const address = asText(raw.address, 160) ?? "";
-      const lat = typeof raw.lat === "number" ? raw.lat : Number.NaN; const lon = typeof raw.lon === "number" ? raw.lon : Number.NaN;
+      const name = asText(raw.name, 80); const address = asText(raw.address, 160) ?? ""; const lat = typeof raw.lat === "number" ? raw.lat : Number.NaN; const lon = typeof raw.lon === "number" ? raw.lon : Number.NaN;
       if (!name || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
       items.push({ name, address, lat, lon, km: typeof raw.km === "number" && Number.isFinite(raw.km) ? raw.km : undefined });
     }
@@ -278,11 +148,8 @@ function parseCard(value: unknown): CardData | null {
 
 function decodeCard(body: string): CardData | null {
   try {
-    const base64 = body.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const binary = atob(padded);
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const base64 = body.replace(/-/g, "+").replace(/_/g, "/"); const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4); const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0)); const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return parseCard(parsed);
   } catch { return null; }
 }
@@ -290,18 +157,13 @@ function decodeCard(body: string): CardData | null {
 function splitAssistantContent(raw: string): ContentPart[] {
   const parts: ContentPart[] = []; let cursor = 0;
   for (const match of raw.matchAll(MARKER_RE)) {
-    const index = match.index ?? 0; const before = raw.slice(cursor, index).trim();
-    if (before) parts.push({ kind: "text", text: before });
+    const index = match.index ?? 0; const before = raw.slice(cursor, index).trim(); if (before) parts.push({ kind: "text", text: before });
     const iso = match[1]; const zone = match[2]; const lang = match[3]; const cardBody = match[4];
     let card: CardData | null = null;
-    if (cardBody !== undefined) card = decodeCard(cardBody);
-    else if (iso !== undefined && zone !== undefined) card = { t: "clock", iso, zone, lang: lang === "en" ? "en" : "fa" };
-    if (card) parts.push({ kind: "card", card });
-    cursor = index + match[0].length;
+    if (cardBody !== undefined) card = decodeCard(cardBody); else if (iso !== undefined && zone !== undefined) card = { t: "clock", iso, zone, lang: lang === "en" ? "en" : "fa" };
+    if (card) parts.push({ kind: "card", card }); cursor = index + match[0].length;
   }
-  const rest = raw.slice(cursor).replace(PENDING_MARKER_RE, "").trim();
-  if (rest) parts.push({ kind: "text", text: rest });
-  return parts;
+  const rest = raw.slice(cursor).replace(PENDING_MARKER_RE, "").trim(); if (rest) parts.push({ kind: "text", text: rest }); return parts;
 }
 
 function safeZone(zone: string): string { try { new Intl.DateTimeFormat("en-US", { timeZone: zone }); return zone; } catch { return "UTC"; } }
@@ -310,8 +172,7 @@ function browserZone(): string { try { return Intl.DateTimeFormat().resolvedOpti
 function zoneOffsetMinutes(zone: string, date: Date): number {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(date);
   const read = (type: string): number => Number(parts.find((part) => part.type === type)?.value ?? "0");
-  const asUtc = Date.UTC(read("year"), read("month") - 1, read("day"), read("hour"), read("minute"), read("second"));
-  const truncated = Math.floor(date.getTime() / 1000) * 1000;
+  const asUtc = Date.UTC(read("year"), read("month") - 1, read("day"), read("hour"), read("minute"), read("second")); const truncated = Math.floor(date.getTime() / 1000) * 1000;
   return Math.round((asUtc - truncated) / 60000);
 }
 
@@ -337,20 +198,11 @@ function shortDateText(date: Date, zone: string, lang: Lang): string {
 
 type DayRelation = "same" | "tomorrow" | "yesterday";
 function buildRelation(diff: number, day: DayRelation, lang: Lang): string {
-  const abs = Math.abs(diff); const hours = Math.floor(abs / 60); const minutes = abs % 60;
-  const number = (value: number): string => value.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
+  const abs = Math.abs(diff); const hours = Math.floor(abs / 60); const minutes = abs % 60; const number = (value: number): string => value.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
   const dayPrefix = day === "same" ? "" : day === "tomorrow" ? (lang === "fa" ? "فردا، " : "Tomorrow, ") : (lang === "fa" ? "دیروز، " : "Yesterday, ");
   if (diff === 0) return `${dayPrefix}${lang === "fa" ? "هم‌ساعت با شما" : "Same time as you"}`;
-  if (lang === "fa") {
-    const pieces: string[] = [];
-    if (hours > 0) pieces.push(`${number(hours)} ساعت`);
-    if (minutes > 0) pieces.push(`${number(minutes)} دقیقه`);
-    return `${dayPrefix}${pieces.join(" و ")} ${diff > 0 ? "جلوتر از شما" : "عقب‌تر از شما"}`;
-  }
-  const pieces: string[] = [];
-  if (hours > 0) pieces.push(`${hours}h`);
-  if (minutes > 0) pieces.push(`${minutes}m`);
-  return `${dayPrefix}${pieces.join(" ")} ${diff > 0 ? "ahead of you" : "behind you"}`;
+  if (lang === "fa") { const pieces: string[] = []; if (hours > 0) pieces.push(`${number(hours)} ساعت`); if (minutes > 0) pieces.push(`${number(minutes)} دقیقه`); return `${dayPrefix}${pieces.join(" و ")} ${diff > 0 ? "جلوتر از شما" : "عقب‌تر از شما"}`; }
+  const pieces: string[] = []; if (hours > 0) pieces.push(`${hours}h`); if (minutes > 0) pieces.push(`${minutes}m`); return `${dayPrefix}${pieces.join(" ")} ${diff > 0 ? "ahead of you" : "behind you"}`;
 }
 
 interface ClockInfo { readonly hourAngle: number; readonly minuteAngle: number; readonly secondAngle: number; readonly digital: string; readonly dateLine: string; readonly title: string; readonly relation: string | null; }
@@ -361,8 +213,7 @@ function describeClock(card: ClockCardData, elapsedSeconds: number): ClockInfo |
     const start = clockParts(base, zone); const now = clockParts(current, zone);
     const secondsTotal = start.seconds + elapsedSeconds; const minuteFraction = start.minutes + secondsTotal / 60; const pad = (value: number): string => String(value).padStart(2, "0");
     const diff = zoneOffsetMinutes(zone, current) - zoneOffsetMinutes(refZone, current); const zoneKey = dateKey(zone, current); const refKey = dateKey(refZone, current);
-    const day: DayRelation = zoneKey === refKey ? "same" : zoneKey > refKey ? "tomorrow" : "yesterday";
-    const showRelation = diff !== 0 || Boolean(card.label);
+    const day: DayRelation = zoneKey === refKey ? "same" : zoneKey > refKey ? "tomorrow" : "yesterday"; const showRelation = diff !== 0 || Boolean(card.label);
     return { hourAngle: ((start.hours % 12) + minuteFraction / 60) * 30, minuteAngle: minuteFraction * 6, secondAngle: secondsTotal * 6, digital: `${pad(now.hours)}:${pad(now.minutes)}`, dateLine: shortDateText(current, zone, card.lang), title: card.label ?? "", relation: showRelation ? buildRelation(diff, day, card.lang) : null };
   } catch { return null; }
 }
@@ -394,12 +245,7 @@ function ClockCard({ card }: { readonly card: ClockCardData }) {
   const elapsed = useElapsedSeconds(); const info = describeClock(card, elapsed); if (!info) return null; const rtl = card.lang === "fa";
   return (
     <div dir={rtl ? "rtl" : "ltr"} className="md-glass my-2 flex w-full max-w-[17rem] items-center gap-3 rounded-2xl px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        {info.title && <div className="truncate text-xs font-semibold text-text">{info.title}</div>}
-        <div dir="ltr" className="text-3xl font-bold leading-none tabular-nums text-primary" style={{ textAlign: rtl ? "right" : "left" }}>{info.digital}</div>
-        <div className="mt-1 truncate text-xs text-text">{info.dateLine}</div>
-        {info.relation && <div className="truncate text-[11px] leading-5 text-text-subtle">{info.relation}</div>}
-      </div>
+      <div className="min-w-0 flex-1">{info.title && <div className="truncate text-xs font-semibold text-text">{info.title}</div>}<div dir="ltr" className="text-3xl font-bold leading-none tabular-nums text-primary" style={{ textAlign: rtl ? "right" : "left" }}>{info.digital}</div><div className="mt-1 truncate text-xs text-text">{info.dateLine}</div>{info.relation && <div className="truncate text-[11px] leading-5 text-text-subtle">{info.relation}</div>}</div>
       <ClockFace hourAngle={info.hourAngle} minuteAngle={info.minuteAngle} secondAngle={info.secondAngle} />
     </div>
   );
@@ -433,16 +279,9 @@ function MapViewer({ item, lang, onClose }: { readonly item: PlaceItem; readonly
   useEffect(() => { const onKey = (event: { readonly key: string }): void => { if (event.key === "Escape") onClose(); }; window.addEventListener("keydown", onKey); return () => { window.removeEventListener("keydown", onKey); }; }, [onClose]);
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={item.name} dir={rtl ? "rtl" : "ltr"} className="fixed inset-0 z-[100] flex flex-col bg-[#060907]">
-      <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ touchAction: "none" }}>
-        <div className="min-w-0"><div dir="auto" className="truncate text-sm font-semibold text-text">{item.name}</div>{item.address && <div dir="auto" className="truncate text-xs text-text-subtle">{item.address}</div>}</div>
-        <button type="button" onClick={onClose} aria-label={rtl ? "بستن نقشه" : "Close map"} className="md-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-primary">×</button>
-      </div>
+      <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ touchAction: "none" }}><div className="min-w-0"><div dir="auto" className="truncate text-sm font-semibold text-text">{item.name}</div>{item.address && <div dir="auto" className="truncate text-xs text-text-subtle">{item.address}</div>}</div><button type="button" onClick={onClose} aria-label={rtl ? "بستن نقشه" : "Close map"} className="md-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-primary">×</button></div>
       <iframe src={embedSrc(item, 0.012)} title={item.name} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 border-0" />
-      <div className="flex flex-wrap gap-2 px-4 py-3">
-        <a href={geoHref(item)} className={PILL_CLASS}>{rtl ? "باز کردن در برنامه‌ی نقشه" : "Open in Maps app"}</a>
-        <DirectionsButton target={{ lat: item.lat, lon: item.lon, name: item.name }} rtl={rtl} className={PILL_CLASS} />
-        <a href={osmHref(item)} target="_blank" rel="noopener noreferrer" className={PILL_CLASS}>OpenStreetMap</a>
-      </div>
+      <div className="flex flex-wrap gap-2 px-4 py-3"><a href={geoHref(item)} className={PILL_CLASS}>{rtl ? "باز کردن در برنامه‌ی نقشه" : "Open in Maps app"}</a><DirectionsButton target={{ lat: item.lat, lon: item.lon, name: item.name }} rtl={rtl} className={PILL_CLASS} /><a href={osmHref(item)} target="_blank" rel="noopener noreferrer" className={PILL_CLASS}>OpenStreetMap</a></div>
     </div>, document.body
   );
 }
@@ -453,65 +292,23 @@ function PlacesCard({ card }: { readonly card: PlacesCardData }) {
   return (
     <div dir={rtl ? "rtl" : "ltr"} className="md-glass my-3 w-full max-w-sm overflow-hidden rounded-2xl">
       <div role="button" tabIndex={0} aria-label={rtl ? `نمایش نقشه‌ی ${first.name}` : `Show map of ${first.name}`} onClick={() => setViewer(first)} onKeyDown={handlePreviewKey} className="block cursor-pointer"><MapPreview item={first} label={rtl ? "بزرگ‌نمایی" : "Enlarge"} /></div>
-      <ul className="divide-y divide-white/10">
-        {card.items.map((item, index) => (
-          <li key={`${item.lat}-${item.lon}-${index}`} className="px-4 py-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0"><div dir="auto" className="text-sm font-semibold text-text">{item.name}</div>{item.address && <div dir="auto" className="mt-0.5 text-xs leading-5 text-text-subtle">{item.address}</div>}</div>
-              {item.km !== undefined && <span className="shrink-0 text-xs text-primary">{distanceLabel(item.km, card.lang)}</span>}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setViewer(item)} className={PILL_CLASS}>{rtl ? "بزرگ‌نمایی" : "Enlarge"}</button>
-              <a href={geoHref(item)} className={PILL_CLASS}>{rtl ? "باز کردن در نقشه" : "Open in Maps"}</a>
-              <DirectionsButton target={{ lat: item.lat, lon: item.lon, name: item.name }} rtl={rtl} className={PILL_CLASS} />
-            </div>
-          </li>
-        ))}
-      </ul>
+      <ul className="divide-y divide-white/10">{card.items.map((item, index) => (<li key={`${item.lat}-${item.lon}-${index}`} className="px-4 py-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div dir="auto" className="text-sm font-semibold text-text">{item.name}</div>{item.address && <div dir="auto" className="mt-0.5 text-xs leading-5 text-text-subtle">{item.address}</div>}</div>{item.km !== undefined && <span className="shrink-0 text-xs text-primary">{distanceLabel(item.km, card.lang)}</span>}</div><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => setViewer(item)} className={PILL_CLASS}>{rtl ? "بزرگ‌نمایی" : "Enlarge"}</button><a href={geoHref(item)} className={PILL_CLASS}>{rtl ? "باز کردن در نقشه" : "Open in Maps"}</a><DirectionsButton target={{ lat: item.lat, lon: item.lon, name: item.name }} rtl={rtl} className={PILL_CLASS} /></div></li>))}</ul>
       {viewer && <MapViewer item={viewer} lang={card.lang} onClose={closeViewer} />}
     </div>
   );
 }
 
 function CardView({ card }: { readonly card: CardData }) {
-  switch (card.t) {
-    case "clock": return <ClockCard card={card} />;
-    case "places": return <PlacesCard card={card} />;
-    case "photos": return <PhotosCard card={card} />;
-    case "sources": return <SourcesCard card={card} />;
-    case "video": return <VideoCard card={card} />;
-    case "film": return <FilmCard card={card} />;
-  }
+  switch (card.t) { case "clock": return <ClockCard card={card} />; case "places": return <PlacesCard card={card} />; case "photos": return <PhotosCard card={card} />; case "sources": return <SourcesCard card={card} />; case "video": return <VideoCard card={card} />; case "film": return <FilmCard card={card} />; }
 }
 
 interface LocationFix { readonly lat: number; readonly lon: number; readonly at: number; }
 function round4(value: number): number { return Math.round(value * 10_000) / 10_000; }
-
-function readPosition(timeoutMs: number, maximumAgeMs: number): Promise<LocationFix> {
-  return new Promise((resolve, reject) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) { reject(new Error("unsupported")); return; }
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ lat: round4(position.coords.latitude), lon: round4(position.coords.longitude), at: Date.now() }),
-      (failure) => reject(failure),
-      { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: maximumAgeMs }
-    );
-  });
-}
-
-function buildVoiceContext(messages: readonly { readonly role: string; readonly content: string }[], draft: string): string {
-  const recent: string[] = [];
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]; if (!message || message.role !== "user") continue;
-    const text = message.content.replace(/\s+/g, " ").trim();
-    if (text) recent.unshift(text.slice(-VOICE_CONTEXT_MESSAGE_CHARS));
-    if (recent.length >= VOICE_CONTEXT_MESSAGES) break;
-  }
-  const current = draft.replace(/\s+/g, " ").trim();
-  return [...recent, ...(current ? [current] : [])].join(" ");
-}
+function readPosition(timeoutMs: number, maximumAgeMs: number): Promise<LocationFix> { return new Promise((resolve, reject) => { if (typeof navigator === "undefined" || !navigator.geolocation) { reject(new Error("unsupported")); return; } navigator.geolocation.getCurrentPosition((position) => resolve({ lat: round4(position.coords.latitude), lon: round4(position.coords.longitude), at: Date.now() }), (failure) => reject(failure), { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: maximumAgeMs }); }); }
+function buildVoiceContext(messages: readonly { readonly role: string; readonly content: string }[], draft: string): string { const recent: string[] = []; for (let index = messages.length - 1; index >= 0; index -= 1) { const message = messages[index]; if (!message || message.role !== "user") continue; const text = message.content.replace(/\s+/g, " ").trim(); if (text) recent.unshift(text.slice(-VOICE_CONTEXT_MESSAGE_CHARS)); if (recent.length >= VOICE_CONTEXT_MESSAGES) break; } const current = draft.replace(/\s+/g, " ").trim(); return [...recent, ...(current ? [current] : [])].join(" "); }
 
 export default function ChatScreen() {
-  const { t, language, direction } = useI18n(); // I18n Hook
+  const { language, direction } = useI18n();
   const uiText = CHAT_UI_TEXT[language as keyof typeof CHAT_UI_TEXT] ?? CHAT_UI_TEXT.en;
 
   const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset } = useChat();
@@ -525,34 +322,15 @@ export default function ChatScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [picked, setPicked] = useState<PickedAnswers | null>(null);
 
-  const draftRef = useRef(draft);
-  const messagesRef = useRef(messages);
-
+  const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
 
-  const voice = useVoiceInput({
-    language: VOICE_LANGUAGE,
-    onText: (text: string): void => { setDraft((previous) => previous.trim() ? `${previous.trimEnd()} ${text}` : text); },
-    getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current),
-  });
-  const cancelVoice = voice.cancel;
-  const clearVoiceError = voice.clearError;
-  const voiceBusy = voice.state !== "idle";
+  const voice = useVoiceInput({ language: VOICE_LANGUAGE, onText: (text: string): void => { setDraft((previous) => previous.trim() ? `${previous.trimEnd()} ${text}` : text); }, getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) });
+  const cancelVoice = voice.cancel; const clearVoiceError = voice.clearError; const voiceBusy = voice.state !== "idle";
 
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const sheetEntryRef = useRef(false);
-  const skipPopRef = useRef(false);
-  const mainRef = useRef<HTMLElement | null>(null);
-  const listRef = useRef<HTMLUListElement | null>(null);
-  const chatHistoryPushedRef = useRef(false);
-  const stickToBottomRef = useRef(true);
-  const touchingRef = useRef(false);
-  const lastScrollTopRef = useRef(0);
-  const lastResizeAtRef = useRef(0);
-  const shiftHeldRef = useRef(false);
-  const locationRef = useRef<LocationFix | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null); const fileInputRef = useRef<HTMLInputElement | null>(null); const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const sheetEntryRef = useRef(false); const skipPopRef = useRef(false); const mainRef = useRef<HTMLElement | null>(null); const listRef = useRef<HTMLUListElement | null>(null);
+  const chatHistoryPushedRef = useRef(false); const stickToBottomRef = useRef(true); const touchingRef = useRef(false); const lastScrollTopRef = useRef(0); const lastResizeAtRef = useRef(0); const shiftHeldRef = useRef(false); const locationRef = useRef<LocationFix | null>(null);
 
   const hasMessages = messages.length > 0;
   const canSend = (draft.trim().length > 0 || photos.length > 0) && !isSending && !isPreparing && !voiceBusy && !isVideoBlocked(activeId);
@@ -561,173 +339,45 @@ export default function ChatScreen() {
   const choicesActiveId = !isSending && !isStreaming && lastAssistant ? lastAssistant.id : null;
   const activeAction = activeId === VIDEO_ACTION.id ? VIDEO_ACTION : null;
 
-  const scrollToBottom = useCallback((): void => {
-    const element = mainRef.current; if (!element) return;
-    element.scrollTop = element.scrollHeight; lastScrollTopRef.current = element.scrollTop;
-  }, []);
+  const scrollToBottom = useCallback((): void => { const element = mainRef.current; if (!element) return; element.scrollTop = element.scrollHeight; lastScrollTopRef.current = element.scrollTop; }, []);
+  const refreshLocation = useCallback(async (): Promise<void> => { try { locationRef.current = await readPosition(8000, 60_000); } catch { /* Keep the previous fix. */ } }, []);
 
-  const refreshLocation = useCallback(async (): Promise<void> => {
-    try { locationRef.current = await readPosition(8000, 60_000); } catch { /* Keep the previous fix. */ }
-  }, []);
+  useEffect(() => { const root = document.documentElement; const previous = root.style.touchAction; root.style.touchAction = NO_PAGE_ZOOM; return () => { root.style.touchAction = previous; }; }, []);
+  useEffect(() => { let cancelled = false; const start = async (): Promise<void> => { if (typeof navigator === "undefined" || !navigator.geolocation) return; let permission: PermissionState | "unknown" = "unknown"; try { const status = await navigator.permissions.query({ name: "geolocation" }); permission = status.state; status.onchange = () => { if (status.state === "denied") locationRef.current = null; else if (status.state === "granted") void refreshLocation(); }; } catch { permission = "unknown"; } if (cancelled || permission === "denied") return; try { const fix = await readPosition(12_000, 60_000); if (!cancelled) locationRef.current = fix; } catch { if (!cancelled) locationRef.current = null; } }; void start(); return () => { cancelled = true; }; }, [refreshLocation]);
+  useEffect(() => { const viewport = window.visualViewport; if (!viewport) return; const update = () => { lastResizeAtRef.current = Date.now(); setViewportHeight(Math.round(viewport.height * viewport.scale)); if (viewport.scale <= 1.01) window.scrollTo(0, 0); }; update(); viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update); return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); }; }, []);
+  useEffect(() => { if (hasMessages) return; const element = mainRef.current; if (element) element.scrollTop = element.scrollHeight; }, [viewportHeight, hasMessages]);
+  useEffect(() => { if (hasMessages && !chatHistoryPushedRef.current) { window.history.pushState({ mdChat: true }, ""); chatHistoryPushedRef.current = true; } if (!hasMessages) { chatHistoryPushedRef.current = false; stickToBottomRef.current = true; touchingRef.current = false; lastScrollTopRef.current = 0; setShowJump(false); } }, [hasMessages]);
+  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice]);
+  useEffect(() => { if (!voice.error || voice.canRetry) return; const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS); return () => { window.clearTimeout(timer); }; }, [voice.error, voice.canRetry, clearVoiceError]);
+  useEffect(() => { const next = pathForMode(activeId, window.location.pathname); if (next !== null) window.history.replaceState(window.history.state, "", next); }, [activeId]);
+  useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, activeId]);
+  useEffect(() => { if (!hasMessages || !stickToBottomRef.current) return; if (!touchingRef.current) scrollToBottom(); const frame = requestAnimationFrame(() => { if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); return () => { cancelAnimationFrame(frame); }; }, [messages, showThinking, error, hasMessages, viewportHeight, scrollToBottom]);
+  useEffect(() => { if (!hasMessages || typeof ResizeObserver === "undefined") return; const main = mainRef.current; const list = listRef.current; if (!main || !list) return; const observer = new ResizeObserver((entries) => { for (const entry of entries) { if (entry.target === main) lastResizeAtRef.current = Date.now(); } if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); observer.observe(main); observer.observe(list); return () => { observer.disconnect(); }; }, [hasMessages, scrollToBottom]);
 
-  useEffect(() => {
-    const root = document.documentElement; const previous = root.style.touchAction;
-    root.style.touchAction = NO_PAGE_ZOOM; return () => { root.style.touchAction = previous; };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const start = async (): Promise<void> => {
-      if (typeof navigator === "undefined" || !navigator.geolocation) return;
-      let permission: PermissionState | "unknown" = "unknown";
-      try {
-        const status = await navigator.permissions.query({ name: "geolocation" });
-        permission = status.state;
-        status.onchange = () => { if (status.state === "denied") locationRef.current = null; else if (status.state === "granted") void refreshLocation(); };
-      } catch { permission = "unknown"; }
-      if (cancelled || permission === "denied") return;
-      try { const fix = await readPosition(12_000, 60_000); if (!cancelled) locationRef.current = fix; } catch { if (!cancelled) locationRef.current = null; }
-    };
-    void start(); return () => { cancelled = true; };
-  }, [refreshLocation]);
-
-  useEffect(() => {
-    const viewport = window.visualViewport; if (!viewport) return;
-    const update = () => { lastResizeAtRef.current = Date.now(); setViewportHeight(Math.round(viewport.height * viewport.scale)); if (viewport.scale <= 1.01) window.scrollTo(0, 0); };
-    update(); viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update);
-    return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
-  }, []);
-
-  useEffect(() => {
-    if (hasMessages) return;
-    const element = mainRef.current; if (element) element.scrollTop = element.scrollHeight;
-  }, [viewportHeight, hasMessages]);
-
-  useEffect(() => {
-    if (hasMessages && !chatHistoryPushedRef.current) { window.history.pushState({ mdChat: true }, ""); chatHistoryPushedRef.current = true; }
-    if (!hasMessages) { chatHistoryPushedRef.current = false; stickToBottomRef.current = true; touchingRef.current = false; lastScrollTopRef.current = 0; setShowJump(false); }
-  }, [hasMessages]);
-
-  useEffect(() => {
-    const handlePopState = () => {
-      if (skipPopRef.current) { skipPopRef.current = false; return; }
-      if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; }
-      if (!chatHistoryPushedRef.current) return;
-      chatHistoryPushedRef.current = false; cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current));
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => { window.removeEventListener("popstate", handlePopState); };
-  }, [reset, cancelVoice]);
-
-  useEffect(() => {
-    if (!voice.error || voice.canRetry) return;
-    const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS);
-    return () => { window.clearTimeout(timer); };
-  }, [voice.error, voice.canRetry, clearVoiceError]);
-
-  useEffect(() => {
-    const next = pathForMode(activeId, window.location.pathname);
-    if (next !== null) window.history.replaceState(window.history.state, "", next);
-  }, [activeId]);
-
-  useEffect(() => {
-    const element = inputRef.current; if (!element) return;
-    element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
-  }, [draft, activeId]);
-
-  useEffect(() => {
-    if (!hasMessages || !stickToBottomRef.current) return;
-    if (!touchingRef.current) scrollToBottom();
-    const frame = requestAnimationFrame(() => { if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); });
-    return () => { cancelAnimationFrame(frame); };
-  }, [messages, showThinking, error, hasMessages, viewportHeight, scrollToBottom]);
-
-  useEffect(() => {
-    if (!hasMessages || typeof ResizeObserver === "undefined") return;
-    const main = mainRef.current; const list = listRef.current; if (!main || !list) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) { if (entry.target === main) lastResizeAtRef.current = Date.now(); }
-      if (stickToBottomRef.current && !touchingRef.current) scrollToBottom();
-    });
-    observer.observe(main); observer.observe(list); return () => { observer.disconnect(); };
-  }, [hasMessages, scrollToBottom]);
-
-  const handleScroll = () => {
-    const element = mainRef.current; if (!element || !hasMessages) return;
-    const previousTop = lastScrollTopRef.current; const currentTop = element.scrollTop; lastScrollTopRef.current = currentTop;
-    const scrolledUp = currentTop < previousTop - 1;
-    if (touchingRef.current) { if (scrolledUp) { stickToBottomRef.current = false; setShowJump(true); } return; }
-    const distance = element.scrollHeight - currentTop - element.clientHeight;
-    if (distance < STICK_THRESHOLD_PX) { stickToBottomRef.current = true; setShowJump(false); return; }
-    const resizedRecently = Date.now() - lastResizeAtRef.current < RESIZE_GRACE_MS;
-    if (scrolledUp && !resizedRecently) { stickToBottomRef.current = false; setShowJump(true); return; }
-    if (stickToBottomRef.current) scrollToBottom(); else setShowJump(true);
-  };
-
+  const handleScroll = () => { const element = mainRef.current; if (!element || !hasMessages) return; const previousTop = lastScrollTopRef.current; const currentTop = element.scrollTop; lastScrollTopRef.current = currentTop; const scrolledUp = currentTop < previousTop - 1; if (touchingRef.current) { if (scrolledUp) { stickToBottomRef.current = false; setShowJump(true); } return; } const distance = element.scrollHeight - currentTop - element.clientHeight; if (distance < STICK_THRESHOLD_PX) { stickToBottomRef.current = true; setShowJump(false); return; } const resizedRecently = Date.now() - lastResizeAtRef.current < RESIZE_GRACE_MS; if (scrolledUp && !resizedRecently) { stickToBottomRef.current = false; setShowJump(true); return; } if (stickToBottomRef.current) scrollToBottom(); else setShowJump(true); };
   const handleTouchStart = () => { touchingRef.current = true; };
   const handleTouchEnd = () => { touchingRef.current = false; const element = mainRef.current; if (!element) return; if (element.scrollHeight - element.scrollTop - element.clientHeight < STICK_THRESHOLD_PX) { stickToBottomRef.current = true; setShowJump(false); } };
   const handleWheel = (event: WheelEvent<HTMLElement>) => { if (event.deltaY < 0 && hasMessages) { stickToBottomRef.current = false; setShowJump(true); } };
   const handleJumpToBottom = () => { stickToBottomRef.current = true; setShowJump(false); scrollToBottom(); };
 
-  const submit = async (raw: string) => {
-    const text = raw.trim();
-    if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return;
-    const fix = locationRef.current;
-    if (fix && Date.now() - fix.at > LOCATION_REFRESH_MS) void refreshLocation();
-    const attached = photos;
-    stickToBottomRef.current = true; setShowJump(false); setDraft(""); setPhotos([]); setPhotoError(null);
-    const sentMode = activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined;
-    setActiveId((current) => modeAfterSending(current));
-    await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) });
-  };
-
+  const submit = async (raw: string) => { const text = raw.trim(); if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; const fix = locationRef.current; if (fix && Date.now() - fix.at > LOCATION_REFRESH_MS) void refreshLocation(); const attached = photos; stickToBottomRef.current = true; setShowJump(false); setDraft(""); setPhotos([]); setPhotoError(null); const sentMode = activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined; setActiveId((current) => modeAfterSending(current)); await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); };
   const openSheet = () => { if (isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS) return; if (!sheetEntryRef.current) { window.history.pushState({ mdSheet: true }, ""); sheetEntryRef.current = true; } setSheetOpen(true); };
   const closeSheet = useCallback((): void => { setSheetOpen(false); if (sheetEntryRef.current) { sheetEntryRef.current = false; skipPopRef.current = true; window.history.back(); } }, []);
   const handleChoosePhotos = () => { closeSheet(); fileInputRef.current?.click(); };
   const handleTakePhoto = () => { closeSheet(); cameraInputRef.current?.click(); };
-  const handleFilesChosen = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []); event.target.value = "";
-    if (files.length === 0) return; setIsPreparing(true); setPhotoError(null);
-    try { const result = await addImages(photos, files); setPhotos(result.photos); setPhotoError(result.error); } finally { setIsPreparing(false); }
-  };
+  const handleFilesChosen = async (event: ChangeEvent<HTMLInputElement>) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length === 0) return; setIsPreparing(true); setPhotoError(null); try { const result = await addImages(photos, files); setPhotos(result.photos); setPhotoError(result.error); } finally { setIsPreparing(false); } };
   const handleRemovePhoto = (id: string) => { setPhotos((previous) => previous.filter((photo) => photo.id !== id)); setPhotoError(null); };
   const handleSend = async () => { await submit(draft); };
 
-  const handlePickChoice = (messageId: string, total: number, index: number, option: string) => {
-    if (isSending || isPreparing || voiceBusy) return;
-    const before = picked && picked.messageId === messageId ? picked.answers : [];
-    const answers: (string | null)[] = Array.from({ length: total }, (_, position) => before[position] ?? null);
-    answers[index] = option;
-    const complete = answers.filter((answer): answer is string => answer !== null);
-    if (complete.length === total) { setPicked(null); void submit(joinAnswers(complete)); return; }
-    setPicked({ messageId, answers });
-  };
-
+  const handlePickChoice = (messageId: string, total: number, index: number, option: string) => { if (isSending || isPreparing || voiceBusy) return; const before = picked && picked.messageId === messageId ? picked.answers : []; const answers: (string | null)[] = Array.from({ length: total }, (_, position) => before[position] ?? null); answers[index] = option; const complete = answers.filter((answer): answer is string => answer !== null); if (complete.length === total) { setPicked(null); void submit(joinAnswers(complete)); return; } setPicked({ messageId, answers }); };
   const handleMic = () => { if (voice.state === "recording") { voice.stop(); return; } if (voice.state === "idle") { void voice.start(); } };
-  
-  const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    const native = event.nativeEvent as InputEvent;
-    if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) {
-      const { value, selectionStart } = event.target; const cut = selectionStart - 1;
-      const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value;
-      void submit(cleaned); return;
-    }
-    setDraft(event.target.value);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    shiftHeldRef.current = event.shiftKey;
-    const isEnter = event.key === "Enter" || event.keyCode === 13;
-    if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); }
-  };
-  
+  const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-
   const handleVideoLink = () => { setActiveId(VIDEO_ACTION.id); inputRef.current?.focus(); };
   const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
   const handleSignOut = () => { cancelVoice(); void supabase.auth.signOut(); };
 
-  // Unified Capability Handler
   const handleCapability = (id: string) => {
     if (id === "video") {
       handleVideoLink();
@@ -747,17 +397,8 @@ export default function ChatScreen() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(57,255,136,0.10),transparent_60%)]" />
 
       <header className="z-10 flex items-center justify-between px-3 py-1" dir="ltr">
-        <button type="button" onClick={handleSignOut} aria-label={uiText.signOut} className="flex h-10 w-10 items-center justify-center rounded-full text-text-subtle transition-colors hover:text-primary">
-          <SignOutIcon />
-        </button>
-        {hasMessages ? (
-          <button type="button" onClick={handleBack} aria-label={uiText.back} className="md-glass flex h-10 items-center gap-2 rounded-full px-4 text-sm text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]">
-            <span>{uiText.back}</span>
-            <BackIcon />
-          </button>
-        ) : (
-          <span className="h-10 w-10" />
-        )}
+        <button type="button" onClick={handleSignOut} aria-label={uiText.signOut} className="flex h-10 w-10 items-center justify-center rounded-full text-text-subtle transition-colors hover:text-primary"><SignOutIcon /></button>
+        {hasMessages ? (<button type="button" onClick={handleBack} aria-label={uiText.back} className="md-glass flex h-10 items-center gap-2 rounded-full px-4 text-sm text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><span>{uiText.back}</span><BackIcon /></button>) : (<span className="h-10 w-10" />)}
       </header>
 
       <main ref={mainRef} onScroll={handleScroll} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onWheel={handleWheel} style={{ touchAction: NO_PAGE_ZOOM }} className="z-10 flex-1 overflow-y-auto px-4">
@@ -765,43 +406,12 @@ export default function ChatScreen() {
           <ul ref={listRef} dir="ltr" className="mx-auto flex w-full max-w-2xl flex-col gap-5 py-4">
             {messages.map((message) =>
               message.role === "user" ? (
-                <li key={message.id} className="flex justify-end">
-                  <div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-2.5 text-[15px] leading-7 text-text">
-                    {message.thumbs && message.thumbs.length > 0 && (<div className={message.content ? "mb-2" : ""}><MessageThumbs thumbs={message.thumbs} /></div>)}
-                    {message.content}
-                  </div>
-                </li>
+                <li key={message.id} className="flex justify-end"><div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-2.5 text-[15px] leading-7 text-text">{message.thumbs && message.thumbs.length > 0 && (<div className={message.content ? "mb-2" : ""}><MessageThumbs thumbs={message.thumbs} /></div>)}{message.content}</div></li>
               ) : (
-                <li key={message.id} className="w-full">
-                  <div className="md-prose w-full px-1 text-[15px] text-text">
-                    {(() => {
-                      const live = message.id === choicesActiveId;
-                      const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0;
-                      const chosenNow = picked && picked.messageId === message.id ? picked.answers : [];
-                      let groupIndex = 0;
-                      return splitAssistantContent(message.content).map((part, index) => {
-                        if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />);
-                        return splitChoices(part.text).map((piece, pieceIndex) => {
-                          if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />);
-                          const mine = groupIndex; groupIndex += 1;
-                          if (!live) return null;
-                          return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />);
-                        });
-                      });
-                    })()}
-                  </div>
-                </li>
+                <li key={message.id} className="w-full"><div className="md-prose w-full px-1 text-[15px] text-text">{(() => { const live = message.id === choicesActiveId; const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0; const chosenNow = picked && picked.messageId === message.id ? picked.answers : []; let groupIndex = 0; return splitAssistantContent(message.content).map((part, index) => { if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />); return splitChoices(part.text).map((piece, pieceIndex) => { if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />); const mine = groupIndex; groupIndex += 1; if (!live) return null; return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />); }); }); })()}</div></li>
               )
             )}
-            {showThinking && (
-              <li className="flex w-full justify-start" dir="rtl" aria-live="polite">
-                <div className="flex items-center gap-1.5 px-1 py-2" dir="ltr">
-                  <span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "0ms" }} />
-                  <span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "180ms" }} />
-                  <span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "360ms" }} />
-                </div>
-              </li>
-            )}
+            {showThinking && (<li className="flex w-full justify-start" dir="rtl" aria-live="polite"><div className="flex items-center gap-1.5 px-1 py-2" dir="ltr"><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "0ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "180ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "360ms" }} /></div></li>)}
           </ul>
         ) : (
           <EntryIntro onCapability={handleCapability} />
@@ -809,90 +419,28 @@ export default function ChatScreen() {
       </main>
 
       <footer className="relative z-10 px-4 pb-4 pt-2">
-        {showJump && hasMessages && (
-          <button type="button" onClick={handleJumpToBottom} aria-label={uiText.goToLast} className="md-glass absolute -top-12 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]">
-            <DownIcon />
-          </button>
-        )}
-
-        {error && (
-          <div role="alert" dir="rtl" className="mx-auto mb-2 flex w-full max-w-xl items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm leading-6 text-red-300">
-            <span>
-              {CHAT_ERROR_MESSAGES[error.code]}
-              {error.code === "AI_PROVIDER_ERROR" && error.detail && (<span dir="ltr" className="mt-1 block break-words text-[11px] leading-4 text-red-300/70">{error.detail.slice(0, 220)}</span>)}
-            </span>
-            {canRetry && (
-              <button type="button" onClick={() => void retry()} disabled={isSending} className="shrink-0 rounded-lg border border-red-300/30 px-3 py-1 text-xs font-semibold text-red-200 transition-colors hover:bg-red-300/10 disabled:opacity-50">
-                {uiText.retry}
-              </button>
-            )}
-          </div>
-        )}
+        {showJump && hasMessages && (<button type="button" onClick={handleJumpToBottom} aria-label={uiText.goToLast} className="md-glass absolute -top-12 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><DownIcon /></button>)}
+        {error && (<div role="alert" dir="rtl" className="mx-auto mb-2 flex w-full max-w-xl items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm leading-6 text-red-300"><span>{CHAT_ERROR_MESSAGES[error.code]}{error.code === "AI_PROVIDER_ERROR" && error.detail && (<span dir="ltr" className="mt-1 block break-words text-[11px] leading-4 text-red-300/70">{error.detail.slice(0, 220)}</span>)}</span>{canRetry && (<button type="button" onClick={() => void retry()} disabled={isSending} className="shrink-0 rounded-lg border border-red-300/30 px-3 py-1 text-xs font-semibold text-red-200 transition-colors hover:bg-red-300/10 disabled:opacity-50">{uiText.retry}</button>)}</div>)}
 
         <div className="md-glass mx-auto w-full max-w-xl rounded-3xl px-3 py-2" dir={direction}>
-          {activeAction && (
-            <div className="flex flex-wrap items-center gap-2 pb-1">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-3 py-1 text-xs text-primary">
-                <span className="shrink-0">{activeAction.icon}</span>
-                <span>{activeAction.label}</span>
-                <button type="button" onClick={() => setActiveId(null)} aria-label={uiText.cancelMode} className="flex h-5 w-5 items-center justify-center rounded-full text-base leading-none text-text-subtle transition-colors hover:text-primary">×</button>
-              </span>
-            </div>
-          )}
-
+          {activeAction && (<div className="flex flex-wrap items-center gap-2 pb-1"><span className="inline-flex items-center gap-2 rounded-full border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-3 py-1 text-xs text-primary"><span className="shrink-0">{activeAction.icon}</span><span>{activeAction.label}</span><button type="button" onClick={() => setActiveId(null)} aria-label={uiText.cancelMode} className="flex h-5 w-5 items-center justify-center rounded-full text-base leading-none text-text-subtle transition-colors hover:text-primary">×</button></span></div>)}
           {isVideoBlocked(activeId) && (<p role="status" className="pb-1 text-xs text-text-subtle">{VIDEO_TEXT.engineNotReady}</p>)}
-
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
-
-          {(isPreparing || photoError) && (
-            <p role="status" className="pb-1 text-xs text-text-subtle">
-              {isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}
-            </p>
-          )}
-
+          {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
-
-          <textarea
-            ref={inputRef}
-            value={draft}
-            onChange={handleChange}
-            onKeyDown={handleKeyDown}
-            onKeyUp={handleKeyUp}
-            rows={1}
-            dir="auto"
-            enterKeyHint="send"
-            placeholder={activeAction?.hint ?? uiText.placeholder}
-            style={{ outline: "none", boxShadow: "none" }}
-            className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle"
-          />
+          <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={activeAction?.hint ?? uiText.placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
 
           <div className="flex items-center justify-between pt-1" dir="ltr">
             <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event: ChangeEvent<HTMLInputElement>) => void handleFilesChosen(event)} />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event: ChangeEvent<HTMLInputElement>) => void handleFilesChosen(event)} />
-
-            <button type="button" onClick={openSheet} disabled={isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS} aria-label={uiText.attachPhoto} className={`${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`}>
-              <PlusIcon />
-            </button>
-
+            <button type="button" onClick={openSheet} disabled={isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS} aria-label={uiText.attachPhoto} className={`${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`}><PlusIcon /></button>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handleMic} disabled={!voice.supported || isSending || isPreparing || voice.state === "transcribing"} aria-label={micLabel} aria-pressed={voice.state === "recording"} className={micClass}>
-                {voice.state === "recording" ? <StopIcon /> : <MicIcon />}
-              </button>
-
-              {canSend ? (
-                <button type="button" onClick={() => void handleSend()} aria-label={uiText.send} className="flex h-10 w-[70px] shrink-0 items-center justify-center transition">
-                  <img src={SEND_IMAGE_SRC} alt="" draggable={false} className="h-full w-full select-none object-contain" />
-                </button>
-              ) : (
-                <button type="button" disabled aria-label={uiText.voiceChat} className={`${ROUND_BUTTON_CLASS} bg-primary text-black`}>
-                  <WaveIcon />
-                </button>
-              )}
+              <button type="button" onClick={handleMic} disabled={!voice.supported || isSending || isPreparing || voice.state === "transcribing"} aria-label={micLabel} aria-pressed={voice.state === "recording"} className={micClass}>{voice.state === "recording" ? <StopIcon /> : <MicIcon />}</button>
+              {canSend ? (<button type="button" onClick={() => void handleSend()} aria-label={uiText.send} className="flex h-10 w-[70px] shrink-0 items-center justify-center transition"><img src={SEND_IMAGE_SRC} alt="" draggable={false} className="h-full w-full select-none object-contain" /></button>) : (<button type="button" disabled aria-label={uiText.voiceChat} className={`${ROUND_BUTTON_CLASS} bg-primary text-black`}><WaveIcon /></button>)}
             </div>
           </div>
         </div>
       </footer>
-
       <AttachSheet open={sheetOpen} onClose={closeSheet} onCamera={handleTakePhoto} onPhotos={handleChoosePhotos} remaining={MAX_PHOTOS - photos.length} />
     </div>
   );
