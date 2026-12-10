@@ -393,7 +393,6 @@ export default function ChatScreen() {
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-  const handleVideoLink = () => { setActiveId(VIDEO_ACTION.id); inputRef.current?.focus(); };
   const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
   const handleSignOut = () => { cancelVoice(); void supabase.auth.signOut(); };
 
@@ -435,7 +434,7 @@ export default function ChatScreen() {
           {activeAction && (<div className="flex flex-wrap items-center gap-2 pb-2"><span className="inline-flex items-center gap-2 rounded-full border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-3 py-1 text-xs text-primary"><span className="shrink-0">{activeAction.icon}</span><span>{activeAction.label}</span><button type="button" onClick={() => setActiveId(null)} aria-label={uiText.cancelMode} className="flex h-5 w-5 items-center justify-center rounded-full text-base leading-none text-text-subtle transition-colors hover:text-primary">×</button></span></div>)}
           {isVideoBlocked(activeId) && (<p role="status" className="pb-1 text-xs text-text-subtle">{VIDEO_TEXT.engineNotReady}</p>)}
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
-          {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? (uiText.photoError as Record<AttachErrorCode, string>)[photoError] : ""}</p>)}
+          {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={activeAction?.hint ?? uiText.placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
 
