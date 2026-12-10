@@ -302,7 +302,6 @@ function buildVoiceContext(messages: readonly { readonly role: string; readonly 
 
 export default function ChatScreen() {
   const { language, direction, setLanguage } = useI18n();
-  // Safe type assertion to prevent tsc errors
   const lang = language === "fa" ? "fa" : language === "zh" ? "zh" : language === "hi" ? "hi" : "en";
   const uiText = CHAT_UI_TEXT[lang];
 
@@ -320,8 +319,27 @@ export default function ChatScreen() {
   const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
 
-  const voice = useVoiceInput({ language: VOICE_LANGUAGE, onText: (text: string): void => { setDraft((previous) => previous.trim() ? `${previous.trimEnd()} ${text}` : text); }, getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) });
-  const cancelVoice = voice.cancel; const clearVoiceError = voice.clearError; const voiceBusy = voice.state !== "idle";
+  // Store the base draft when voice recording starts to combine with interim text
+  const baseDraftRef = useRef("");
+
+  const voice = useVoiceInput({ 
+    language: VOICE_LANGUAGE, 
+    onText: (text: string): void => { 
+      // Final text: update the base draft permanently
+      const base = baseDraftRef.current;
+      setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text); 
+    }, 
+    onInterimText: (text: string): void => {
+      // Real-time text: show it visually by appending to base draft
+      const base = baseDraftRef.current;
+      setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text);
+    },
+    getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) 
+  });
+  
+  const cancelVoice = voice.cancel; 
+  const clearVoiceError = voice.clearError; 
+  const voiceBusy = voice.state !== "idle";
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null); const fileInputRef = useRef<HTMLInputElement | null>(null); const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const sheetEntryRef = useRef(false); const skipPopRef = useRef(false); const mainRef = useRef<HTMLElement | null>(null); const listRef = useRef<HTMLUListElement | null>(null);
@@ -334,7 +352,6 @@ export default function ChatScreen() {
   const choicesActiveId = !isSending && !isStreaming && lastAssistant ? lastAssistant.id : null;
   const activeAction = activeId === VIDEO_ACTION.id ? VIDEO_ACTION : null;
   
-  // THIS IS THE FIX: Force English placeholder on the initial empty screen
   const placeholder = activeAction?.hint ?? (hasMessages ? uiText.placeholder : "How can I help you?");
 
   const scrollToBottom = useCallback((): void => { const element = mainRef.current; if (!element) return; element.scrollTop = element.scrollHeight; lastScrollTopRef.current = element.scrollTop; }, []);
@@ -392,7 +409,15 @@ export default function ChatScreen() {
   const handleSend = async () => { await submit(draft); };
 
   const handlePickChoice = (messageId: string, total: number, index: number, option: string) => { if (isSending || isPreparing || voiceBusy) return; const before = picked && picked.messageId === messageId ? picked.answers : []; const answers: (string | null)[] = Array.from({ length: total }, (_, position) => before[position] ?? null); answers[index] = option; const complete = answers.filter((answer): answer is string => answer !== null); if (complete.length === total) { setPicked(null); void submit(joinAnswers(complete)); return; } setPicked({ messageId, answers }); };
-  const handleMic = () => { if (voice.state === "recording") { voice.stop(); return; } if (voice.state === "idle") { void voice.start(); } };
+  
+  const handleMic = () => { 
+    if (voice.state === "recording") { voice.stop(); return; } 
+    if (voice.state === "idle") { 
+      baseDraftRef.current = draft; // Store current draft before starting voice
+      void voice.start(); 
+    } 
+  };
+
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
