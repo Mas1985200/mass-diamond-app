@@ -2,54 +2,27 @@ import type { TranslationSchema } from "../types";
 
 export const fa: TranslationSchema = {
   auth: {
-    brand: "Mass Diamond",
-
-    loginSubtitle: "برای ادامه وارد حساب کاربری شوید",
-    signupSubtitle: "حساب کاربری خود را ایجاد کنید",
-
+    brand: "مس دایموند",
+    loginSubtitle: "برای ادامه وارد شوید",
+    signupSubtitle: "حساب خود را ایجاد کنید",
     email: "ایمیل",
     password: "رمز عبور",
     confirmPassword: "تکرار رمز عبور",
-
-    emailPlaceholder: "example@email.com",
-    passwordPlaceholder: "••••••••",
-    confirmPasswordPlaceholder: "••••••••",
-
-    login: "ورود",
-    signup: "ثبت‌نام",
-    loading: "لطفاً صبر کنید...",
-
-    continueWithGoogle: "ادامه با Google",
-    orDivider: "یا با ایمیل",
-
-    signupSuccess:
-      "حساب کاربری با موفقیت ساخته شد. لطفاً ایمیلتان را برای تأیید بررسی کنید.",
-
-    invalidCredentials: "ایمیل یا رمز عبور اشتباه است.",
-
-    emailNotConfirmed:
-      "ایمیل شما هنوز تأیید نشده است. لطفاً ایمیلتان را برای تأیید بررسی کنید.",
-
-    emailAlreadyRegistered: "این ایمیل قبلاً ثبت‌نام کرده است.",
-
-    passwordTooShort: "رمز عبور باید حداقل ۶ کاراکتر باشد.",
-
-    passwordMismatch: "رمزهای عبور یکسان نیستند.",
-
-    invalidEmail: "لطفاً یک ایمیل معتبر وارد کنید.",
-
-    rateLimit:
-      "تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.",
-
-    networkError:
-      "اتصال به سرور برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید.",
-
-    providerDisabled: "ورود با Google هنوز فعال نشده است.",
-
-    genericError:
-      "خطایی در احراز هویت رخ داد. لطفاً دوباره تلاش کنید.",
-
-    switchToSignup: "حساب ندارید؟ ثبت‌نام کنید",
-    switchToLogin: "قبلاً ثبت‌نام کرده‌اید؟ وارد شوید",
   },
+  entryIntro: {
+    greeting: "سلام، من",
+    brand: "مس دایموند",
+    tagline: "دستیار هوشمند شما برای فردایی بزرگ‌تر",
+    introLine: "از جست‌وجو و آموزش تا ساخت تصویر، ویدیو، صوت و مدیریت کسب‌وکار؛ همه در یک مکان.",
+    capabilities: {
+      ask: "هر سؤالی داری بپرس؛ جواب می‌گیری و متن می‌نویسی.",
+      web: "جدیدترین خبرها و اطلاعات را با منبع پیدا می‌کنم.",
+      image: "فقط بگو چه تصویری می‌خواهی؛ برایت می‌سازم.",
+      video: "ایده یا عکس‌هایت را بگو تا فیلم را بسازم.",
+      learn: "هر موضوعی را قدم‌به‌قدم و ساده یاد بگیر.",
+      product: "محصول مناسب را پیدا کن و گزینه‌ها را ببین.",
+      property: "ملک مناسب برای خرید، اجاره یا فروش را پیدا کن.",
+      ad: "برای کسب‌وکارت آگهی و متن تبلیغاتی بساز."
+    }
+  }
 };
