@@ -32,6 +32,7 @@ import {
   VIDEO_MODE_ID, VIDEO_TEXT, initialModeId, isVideoBlocked,
   modeAfterLeavingChat, modeAfterSending, pathForMode,
 } from "../../features/video/videoMode";
+import type { LanguageCode } from "../../i18n/types";
 
 const ROUND_BUTTON_CLASS = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 const STICK_THRESHOLD_PX = 80;
@@ -49,42 +50,34 @@ const VOICE_CONTEXT_MESSAGE_CHARS = 200;
 
 const CHAT_UI_TEXT = {
   fa: {
-    placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج از حساب", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
-    photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد. لطفاً عکس دیگری انتخاب کنید.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس را می‌شود پیوست کرد.` },
-    cancelMode: "لغو انتخاب", goToLast: "رفتن به آخرین پیام", attachPhoto: "پیوست عکس", send: "ارسال", voiceChat: "گفتگوی صوتی",
-    prompts: {
-      ask: "سلام! چطور می‌تونم امروز کمکت کنم؟", web: "آخرین اخبار فناوری امروز چیه؟", image: "یک تصویر حرفه‌ای و سینمایی از یک خودروی اسپرت در جاده‌ای در شب بساز.", video: "", learn: "می‌خوام برنامه‌نویسی پایتون یاد بگیرم. از کجا شروع کنم؟",
-      product: "بهترین گوشی هوشمند بازار رو پیدا کن و مقایسه کن.", property: "یک آپارتمان دو خوابه خوب برای اجاره در تهران پیدا کن.", ad: "برای یک کافه دنج، یک متن تبلیغاتی جذاب و کوتاه برای اینستاگرام بنویس.",
-    }
+    placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
+    photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس.` },
+    cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی",
   },
   en: {
     placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
-    photoError: { unsupported: "Only image files are supported.", unreadable: "This photo could not be read. Please choose another.", limit: `Maximum ${MAX_PHOTOS} photos can be attached.` },
-    cancelMode: "Cancel", goToLast: "Go to last message", attachPhoto: "Attach photo", send: "Send", voiceChat: "Voice chat",
-    prompts: {
-      ask: "Hello! How can I help you today?", web: "What's the latest technology news today?", image: "Generate a professional cinematic image of a sports car on a night road.", video: "", learn: "I want to learn Python programming. Where should I start?",
-      product: "Find the best smartphones on the market and compare them.", property: "Find a good 2-bedroom apartment for rent in Tehran.", ad: "Write a catchy Instagram ad for a cozy cafe.",
-    }
+    photoError: { unsupported: "Only images are supported.", unreadable: "Photo could not be read.", limit: `Max ${MAX_PHOTOS} photos.` },
+    cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice",
   },
   zh: {
-    placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出登录", retry: "重试", preparingPhoto: "正在准备照片...",
-    photoError: { unsupported: "仅支持图片文件。", unreadable: "无法读取此照片，请选择其他照片。", limit: `最多可附加 ${MAX_PHOTOS} 张照片。` },
-    cancelMode: "取消", goToLast: "去最后一条消息", attachPhoto: "附加照片", send: "发送", voiceChat: "语音聊天",
-    prompts: {
-      ask: "你好！今天我能帮你什么忙？", web: "今天的最新科技新闻是什么？", image: "生成一张夜间公路上跑车的专业电影感图像。", video: "", learn: "我想学习Python编程，应该从哪里开始？",
-      product: "找到市场上最好的智能手机并进行比较。", property: "在德黑兰找一套适合出租的两居室公寓。", ad: "为一家舒适的咖啡馆写一条吸引人的Instagram广告。",
-    }
+    placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
+    photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
+    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音",
   },
   hi: {
-    placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास करें", preparingPhoto: "फोटो तैयार की जा रही है...",
-    photoError: { unsupported: "केवल छवि फ़ाइलें समर्थित हैं।", unreadable: "यह फोटो पढ़ी नहीं जा सकी। कृपया दूसरी चुनें।", limit: `अधिकतम ${MAX_PHOTOS} फोटो संलग्न की जा सकती हैं।` },
-    cancelMode: "रद्द करें", goToLast: "अंतिम संदेश पर जाएं", attachPhoto: "फोटो संलग्न करें", send: "भेजें", voiceChat: "वॉयस चैट",
-    prompts: {
-      ask: "नमस्ते! आज मैं आपकी क्या मदद कर सकता हूँ?", web: "आज की नवीनतम तकनीकी खबरें क्या हैं?", image: "रात की सड़क पर एक स्पोर्ट्स कार की पेशेवर सिनेमाई छवि बनाएं।", video: "", learn: "मैं पायथन प्रोग्रामिंग सीखना चाहता हूँ। मुझे कहाँ से शुरू करना चाहिए?",
-      product: "बाजार में सबसे अच्छे स्मार्टफोन खोजें और उनकी तुलना करें।", property: "तेहरान में किराए के लिए एक अच्छा 2-बेडरूम अपार्टमेंट खोजें।", ad: "एक आरामदायक कैफे के लिए एक आकर्षक इंस्टाग्राम विज्ञापन लिखें।",
-    }
+    placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
+    photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
+    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़",
   }
 };
+
+function detectLanguageFromText(text: string): LanguageCode | null {
+  if (/[\u0600-\u06FF]/.test(text)) return "fa";
+  if (/[\u4E00-\u9FFF]/.test(text)) return "zh";
+  if (/[\u0900-\u097F]/.test(text)) return "hi";
+  if (/[a-zA-Z]/.test(text)) return "en";
+  return null;
+}
 
 interface PickedAnswers { readonly messageId: string; readonly answers: readonly (string | null)[]; }
 interface ModeAction { readonly id: string; readonly label: string; readonly hint: string; readonly icon: ReactNode; }
@@ -308,8 +301,8 @@ function readPosition(timeoutMs: number, maximumAgeMs: number): Promise<Location
 function buildVoiceContext(messages: readonly { readonly role: string; readonly content: string }[], draft: string): string { const recent: string[] = []; for (let index = messages.length - 1; index >= 0; index -= 1) { const message = messages[index]; if (!message || message.role !== "user") continue; const text = message.content.replace(/\s+/g, " ").trim(); if (text) recent.unshift(text.slice(-VOICE_CONTEXT_MESSAGE_CHARS)); if (recent.length >= VOICE_CONTEXT_MESSAGES) break; } const current = draft.replace(/\s+/g, " ").trim(); return [...recent, ...(current ? [current] : [])].join(" "); }
 
 export default function ChatScreen() {
-  const { language, direction } = useI18n();
-  const uiText = CHAT_UI_TEXT[language as keyof typeof CHAT_UI_TEXT] ?? CHAT_UI_TEXT.en;
+  const { language, direction, setLanguage } = useI18n();
+  const uiText = CHAT_UI_TEXT[language as keyof typeof CHAT_UI_TEXT] || CHAT_UI_TEXT.en;
 
   const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset } = useChat();
   const [draft, setDraft] = useState("");
@@ -360,7 +353,31 @@ export default function ChatScreen() {
   const handleWheel = (event: WheelEvent<HTMLElement>) => { if (event.deltaY < 0 && hasMessages) { stickToBottomRef.current = false; setShowJump(true); } };
   const handleJumpToBottom = () => { stickToBottomRef.current = true; setShowJump(false); scrollToBottom(); };
 
-  const submit = async (raw: string) => { const text = raw.trim(); if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; const fix = locationRef.current; if (fix && Date.now() - fix.at > LOCATION_REFRESH_MS) void refreshLocation(); const attached = photos; stickToBottomRef.current = true; setShowJump(false); setDraft(""); setPhotos([]); setPhotoError(null); const sentMode = activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined; setActiveId((current) => modeAfterSending(current)); await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); };
+  const submit = async (raw: string) => { 
+    const text = raw.trim(); 
+    if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
+    
+    // *** AUTO LANGUAGE DETECTION ***
+    if (text.length > 0) {
+      const detected = detectLanguageFromText(text);
+      if (detected && detected !== language) {
+        setLanguage(detected);
+      }
+    }
+
+    const fix = locationRef.current; 
+    if (fix && Date.now() - fix.at > LOCATION_REFRESH_MS) void refreshLocation(); 
+    const attached = photos; 
+    stickToBottomRef.current = true; 
+    setShowJump(false); 
+    setDraft(""); 
+    setPhotos([]); 
+    setPhotoError(null); 
+    const sentMode = activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined; 
+    setActiveId((current) => modeAfterSending(current)); 
+    await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); 
+  };
+
   const openSheet = () => { if (isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS) return; if (!sheetEntryRef.current) { window.history.pushState({ mdSheet: true }, ""); sheetEntryRef.current = true; } setSheetOpen(true); };
   const closeSheet = useCallback((): void => { setSheetOpen(false); if (sheetEntryRef.current) { sheetEntryRef.current = false; skipPopRef.current = true; window.history.back(); } }, []);
   const handleChoosePhotos = () => { closeSheet(); fileInputRef.current?.click(); };
@@ -378,16 +395,6 @@ export default function ChatScreen() {
   const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
   const handleSignOut = () => { cancelVoice(); void supabase.auth.signOut(); };
 
-  const handleCapability = (id: string) => {
-    if (id === "video") {
-      handleVideoLink();
-    } else {
-      const promptText = (uiText.prompts as Record<string, string>)[id] ?? "";
-      setDraft(promptText);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  };
-
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
 
@@ -396,17 +403,17 @@ export default function ChatScreen() {
       <style>{SEARCH_GLOW_CSS}</style>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(57,255,136,0.10),transparent_60%)]" />
 
-      <header className="z-10 flex items-center justify-between px-3 py-1" dir="ltr">
+      <header className="z-10 flex items-center justify-between px-6 py-2" dir="ltr">
         <button type="button" onClick={handleSignOut} aria-label={uiText.signOut} className="flex h-10 w-10 items-center justify-center rounded-full text-text-subtle transition-colors hover:text-primary"><SignOutIcon /></button>
         {hasMessages ? (<button type="button" onClick={handleBack} aria-label={uiText.back} className="md-glass flex h-10 items-center gap-2 rounded-full px-4 text-sm text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><span>{uiText.back}</span><BackIcon /></button>) : (<span className="h-10 w-10" />)}
       </header>
 
-      <main ref={mainRef} onScroll={handleScroll} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onWheel={handleWheel} style={{ touchAction: NO_PAGE_ZOOM }} className="z-10 flex-1 overflow-y-auto px-4">
+      <main ref={mainRef} onScroll={handleScroll} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onWheel={handleWheel} style={{ touchAction: NO_PAGE_ZOOM }} className="z-10 flex-1 overflow-y-auto px-6">
         {hasMessages ? (
-          <ul ref={listRef} dir="ltr" className="mx-auto flex w-full max-w-2xl flex-col gap-5 py-4">
+          <ul ref={listRef} dir="ltr" className="mx-auto flex w-full max-w-2xl flex-col gap-5 py-6">
             {messages.map((message) =>
               message.role === "user" ? (
-                <li key={message.id} className="flex justify-end"><div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-2.5 text-[15px] leading-7 text-text">{message.thumbs && message.thumbs.length > 0 && (<div className={message.content ? "mb-2" : ""}><MessageThumbs thumbs={message.thumbs} /></div>)}{message.content}</div></li>
+                <li key={message.id} className="flex justify-end"><div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-3 text-[15px] leading-7 text-text">{message.thumbs && message.thumbs.length > 0 && (<div className={message.content ? "mb-2" : ""}><MessageThumbs thumbs={message.thumbs} /></div>)}{message.content}</div></li>
               ) : (
                 <li key={message.id} className="w-full"><div className="md-prose w-full px-1 text-[15px] text-text">{(() => { const live = message.id === choicesActiveId; const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0; const chosenNow = picked && picked.messageId === message.id ? picked.answers : []; let groupIndex = 0; return splitAssistantContent(message.content).map((part, index) => { if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />); return splitChoices(part.text).map((piece, pieceIndex) => { if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />); const mine = groupIndex; groupIndex += 1; if (!live) return null; return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />); }); }); })()}</div></li>
               )
@@ -414,23 +421,23 @@ export default function ChatScreen() {
             {showThinking && (<li className="flex w-full justify-start" dir="rtl" aria-live="polite"><div className="flex items-center gap-1.5 px-1 py-2" dir="ltr"><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "0ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "180ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "360ms" }} /></div></li>)}
           </ul>
         ) : (
-          <EntryIntro onCapability={handleCapability} />
+          <EntryIntro />
         )}
       </main>
 
-      <footer className="relative z-10 px-4 pb-4 pt-2">
+      <footer className="relative z-10 px-6 pb-6 pt-2">
         {showJump && hasMessages && (<button type="button" onClick={handleJumpToBottom} aria-label={uiText.goToLast} className="md-glass absolute -top-12 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><DownIcon /></button>)}
-        {error && (<div role="alert" dir="rtl" className="mx-auto mb-2 flex w-full max-w-xl items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm leading-6 text-red-300"><span>{CHAT_ERROR_MESSAGES[error.code]}{error.code === "AI_PROVIDER_ERROR" && error.detail && (<span dir="ltr" className="mt-1 block break-words text-[11px] leading-4 text-red-300/70">{error.detail.slice(0, 220)}</span>)}</span>{canRetry && (<button type="button" onClick={() => void retry()} disabled={isSending} className="shrink-0 rounded-lg border border-red-300/30 px-3 py-1 text-xs font-semibold text-red-200 transition-colors hover:bg-red-300/10 disabled:opacity-50">{uiText.retry}</button>)}</div>)}
+        {error && (<div role="alert" dir="rtl" className="mx-auto mb-3 flex w-full max-w-xl items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm leading-6 text-red-300"><span>{CHAT_ERROR_MESSAGES[error.code]}{error.code === "AI_PROVIDER_ERROR" && error.detail && (<span dir="ltr" className="mt-1 block break-words text-[11px] leading-4 text-red-300/70">{error.detail.slice(0, 220)}</span>)}</span>{canRetry && (<button type="button" onClick={() => void retry()} disabled={isSending} className="shrink-0 rounded-lg border border-red-300/30 px-3 py-1 text-xs font-semibold text-red-200 transition-colors hover:bg-red-300/10 disabled:opacity-50">{uiText.retry}</button>)}</div>)}
 
-        <div className="md-glass mx-auto w-full max-w-xl rounded-3xl px-3 py-2" dir={direction}>
-          {activeAction && (<div className="flex flex-wrap items-center gap-2 pb-1"><span className="inline-flex items-center gap-2 rounded-full border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-3 py-1 text-xs text-primary"><span className="shrink-0">{activeAction.icon}</span><span>{activeAction.label}</span><button type="button" onClick={() => setActiveId(null)} aria-label={uiText.cancelMode} className="flex h-5 w-5 items-center justify-center rounded-full text-base leading-none text-text-subtle transition-colors hover:text-primary">×</button></span></div>)}
+        <div className="md-glass mx-auto w-full max-w-xl rounded-3xl px-4 py-3 shadow-lg" dir={direction}>
+          {activeAction && (<div className="flex flex-wrap items-center gap-2 pb-2"><span className="inline-flex items-center gap-2 rounded-full border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-3 py-1 text-xs text-primary"><span className="shrink-0">{activeAction.icon}</span><span>{activeAction.label}</span><button type="button" onClick={() => setActiveId(null)} aria-label={uiText.cancelMode} className="flex h-5 w-5 items-center justify-center rounded-full text-base leading-none text-text-subtle transition-colors hover:text-primary">×</button></span></div>)}
           {isVideoBlocked(activeId) && (<p role="status" className="pb-1 text-xs text-text-subtle">{VIDEO_TEXT.engineNotReady}</p>)}
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={activeAction?.hint ?? uiText.placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
 
-          <div className="flex items-center justify-between pt-1" dir="ltr">
+          <div className="flex items-center justify-between pt-2" dir="ltr">
             <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event: ChangeEvent<HTMLInputElement>) => void handleFilesChosen(event)} />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event: ChangeEvent<HTMLInputElement>) => void handleFilesChosen(event)} />
             <button type="button" onClick={openSheet} disabled={isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS} aria-label={uiText.attachPhoto} className={`${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`}><PlusIcon /></button>
