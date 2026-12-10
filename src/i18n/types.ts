@@ -1,3 +1,6 @@
+// src/i18n/types.ts
+// The definitions of languages and the shape of the translation files.
+
 export type LanguageCode =
   | "fa"
   | "en"
@@ -10,7 +13,8 @@ export type LanguageCode =
   | "ru"
   | "ko"
   | "ja"
-  | "hi";
+  | "hi"
+  | "zh";
 
 export type TextDirection = "rtl" | "ltr";
 
@@ -19,36 +23,24 @@ export interface TranslationSchema {
     brand: string;
     loginSubtitle: string;
     signupSubtitle: string;
-
     email: string;
     password: string;
     confirmPassword: string;
-
-    emailPlaceholder: string;
-    passwordPlaceholder: string;
-    confirmPasswordPlaceholder: string;
-
-    login: string;
-    signup: string;
-    loading: string;
-
-    continueWithGoogle: string;
-    orDivider: string;
-
-    signupSuccess: string;
-
-    invalidCredentials: string;
-    emailNotConfirmed: string;
-    emailAlreadyRegistered: string;
-    passwordTooShort: string;
-    passwordMismatch: string;
-    invalidEmail: string;
-    rateLimit: string;
-    networkError: string;
-    providerDisabled: string;
-    genericError: string;
-
-    switchToSignup: string;
-    switchToLogin: string;
+  };
+  entryIntro: {
+    greeting: string;
+    brand: string;
+    tagline: string;
+    introLine: string;
+    capabilities: {
+      ask: string;
+      web: string;
+      image: string;
+      video: string;
+      learn: string;
+      product: string;
+      property: string;
+      ad: string;
+    };
   };
 }
