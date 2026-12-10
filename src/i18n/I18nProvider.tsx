@@ -41,11 +41,10 @@ const supportedLanguages: readonly LanguageCode[] = [
   "ko",
   "ja",
   "hi",
+  "zh",
 ];
 
-type TranslationKey = keyof TranslationSchema["auth"] extends never
-  ? never
-  : `auth.${keyof TranslationSchema["auth"] & string}`;
+export type TranslationKey = string;
 
 interface I18nContextValue {
   language: LanguageCode;
@@ -107,18 +106,18 @@ function getTranslation(
   const languageTranslations =
     translations[language as "fa" | "en"] ?? translations.en;
 
-  const [, translationKey] = key.split(".");
+  const keys = key.split(".");
+  let current: any = languageTranslations;
 
-  if (!translationKey) {
-    return key;
+  for (const k of keys) {
+    if (current && typeof current === "object" && k in current) {
+      current = current[k];
+    } else {
+      return key;
+    }
   }
 
-  const value =
-    languageTranslations.auth[
-      translationKey as keyof TranslationSchema["auth"]
-    ];
-
-  return typeof value === "string" ? value : key;
+  return typeof current === "string" ? current : key;
 }
 
 export function I18nProvider({
@@ -126,8 +125,7 @@ export function I18nProvider({
 }: {
   readonly children: ReactNode;
 }) {
-  const [language, setLanguageState] =
-    useState<LanguageCode>(detectLanguage);
+  const [language, setLanguageState] = useState<LanguageCode>(detectLanguage);
 
   const direction = getDirection(language);
 
