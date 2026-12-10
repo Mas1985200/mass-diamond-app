@@ -25,7 +25,7 @@ export type VoiceErrorCode =
 export interface VoiceInputOptions {
   readonly language: string;
   readonly onText: (text: string, raw: string) => void;
-  readonly onInterimText?: (text: string) => void; // NEW: For real-time typing
+  readonly onInterimText?: (text: string) => void;
   readonly getContext?: () => string;
 }
 
@@ -42,13 +42,16 @@ export interface VoiceInput {
   readonly clearError: () => void;
 }
 
-const MAX_RECORD_SECONDS = 300; // Increased to 5 minutes
+const MAX_RECORD_SECONDS = 300;
 const MIN_AUDIO_BYTES = 800;
 const AUDIO_BITS_PER_SECOND = 64_000;
 const MAX_CONTEXT_SEND_CHARS = 600;
 const ATTEMPT_TIMEOUT_MS = 20_000;
+// How often we send audio to backend for interim transcription (rolling window)
+const INTERIM_INTERVAL_MS = 2000;
+// How much rolling window audio we keep (last N chunks of INTERIM_INTERVAL_MS)
+const INTERIM_WINDOW_CHUNKS = 3; // = 6 seconds rolling window
 
-// Declarations for Web Speech API
 declare global {
   interface Window {
     SpeechRecognition: any;
@@ -135,16 +138,20 @@ type Attempt = { readonly kind: "reply"; readonly reply: Reply } | { readonly ki
 async function sendOnce(
   url: string, anonKey: string, token: string, blob: Blob, requestId: string, language: string, context: string,
   controllerRef: { current: AbortController | null },
+  interim: boolean = false,
 ): Promise<Attempt> {
   const form = new FormData();
   form.append("audio", blob, "recording");
   form.append("request_id", requestId);
   if (language) form.append("language", language);
   if (context) form.append("context", context);
+  if (interim) form.append("interim", "true");
 
   const controller = new AbortController();
   controllerRef.current = controller;
-  const timer = window.setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+  // Interim requests get a short timeout so they don't block the next chunk
+  const timeoutMs = interim ? 6000 : ATTEMPT_TIMEOUT_MS;
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -177,12 +184,12 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const limitRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<PendingRecording | null>(null);
-  
+  const interimAbortRef = useRef<AbortController | null>(null);
+
   const onTextRef = useRef(options.onText);
   const onInterimTextRef = useRef(options.onInterimText);
   const languageRef = useRef(options.language);
   const getContextRef = useRef(options.getContext);
-  const stateRef = useRef(state);
   const isRecordingRef = useRef(false);
   const recognitionRef = useRef<any>(null);
 
@@ -191,7 +198,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     onInterimTextRef.current = options.onInterimText;
     languageRef.current = options.language;
     getContextRef.current = options.getContext;
-    stateRef.current = state;
   });
 
   const keepPending = useCallback((pending: PendingRecording | null): void => {
@@ -206,7 +212,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   }, []);
 
   const transcribe = useCallback(async (session: number, blob: Blob, requestId: string): Promise<void> => {
-    // ... [The exact same transcribe logic as the original code] ...
     const url = transcribeUrl();
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
     let code: VoiceErrorCode | null = null;
@@ -228,7 +233,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         const startedAt = Date.now();
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
           if (isOffline()) { code = "network"; serviceSaidRetry = true; break; }
-          const result = await sendOnce(url, anonKey, token, blob, requestId, languageRef.current, context, abortRef);
+          const result = await sendOnce(url, anonKey, token, blob, requestId, languageRef.current, context, abortRef, false);
           if (session !== sessionRef.current) return;
           let retryable = false;
           if (result.kind === "network") { code = "network"; retryable = true; }
@@ -252,7 +257,58 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     onTextRef.current(cleaned, text);
   }, [keepPending]);
 
+  // Send interim (preview) transcription for a rolling window
+  const sendInterim = useCallback(async (blob: Blob): Promise<void> => {
+    if (!isRecordingRef.current) return;
+    if (isOffline()) return;
+
+    const url = transcribeUrl();
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+    if (!url || !anonKey) return;
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      // Cancel any previous interim request
+      if (interimAbortRef.current) {
+        try { interimAbortRef.current.abort(); } catch {}
+      }
+
+      let context = "";
+      try {
+        const getContext = getContextRef.current;
+        context = getContext ? getContext().trim().slice(-MAX_CONTEXT_SEND_CHARS) : "";
+      } catch { context = ""; }
+
+      const result = await sendOnce(
+        url, anonKey, token, blob,
+        `interim-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        languageRef.current, context, interimAbortRef, true
+      );
+
+      if (!isRecordingRef.current) return;
+
+      if (result.kind === "reply" && result.reply.ok && result.reply.text) {
+        const cleaned = normalizeTranscript(result.reply.text, languageRef.current);
+        if (cleaned && onInterimTextRef.current) {
+          onInterimTextRef.current(cleaned);
+        }
+      }
+    } catch {
+      // Interim failures are silent - the user will still get the final transcript
+    } finally {
+      interimAbortRef.current = null;
+    }
+  }, []);
+
   const finish = useCallback((session: number, mimeType: string): void => {
+    // Cancel any in-flight interim
+    if (interimAbortRef.current) {
+      try { interimAbortRef.current.abort(); } catch {}
+      interimAbortRef.current = null;
+    }
     release();
     if (session !== sessionRef.current) { chunksRef.current = []; return; }
     const blob = new Blob(chunksRef.current, { type: mimeType || "audio/webm" });
@@ -274,7 +330,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     } catch (failure) {
       busyRef.current = false; setError(micErrorCode(failure)); return;
     }
-    
+
     if (!isRecordingRef.current) { stream.getTracks().forEach(t => t.stop()); return; }
 
     const mime = pickMimeType();
@@ -286,20 +342,52 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     }
 
     streamRef.current = stream; recorderRef.current = recorder; chunksRef.current = [];
-    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+
+    let interimInFlight = false;
+    let lastInterimChunkCount = 0;
+
+    recorder.ondataavailable = async (e) => {
+      if (e.data.size === 0) return;
+      chunksRef.current.push(e.data);
+      const currentChunkCount = chunksRef.current.length;
+
+      // Trigger an interim transcription every INTERIM_WINDOW_CHUNKS chunks
+      if (
+        isRecordingRef.current &&
+        !interimInFlight &&
+        currentChunkCount > lastInterimChunkCount &&
+        currentChunkCount % 1 === 0 // every chunk once we have enough
+      ) {
+        // Build rolling window: last INTERIM_WINDOW_CHUNKS chunks
+        const windowStart = Math.max(0, currentChunkCount - INTERIM_WINDOW_CHUNKS);
+        const windowChunks = chunksRef.current.slice(windowStart);
+        const interimBlob = new Blob(windowChunks, { type: recorder.mimeType || "audio/webm" });
+        if (interimBlob.size >= MIN_AUDIO_BYTES) {
+          lastInterimChunkCount = currentChunkCount;
+          interimInFlight = true;
+          void sendInterim(interimBlob).finally(() => { interimInFlight = false; });
+        }
+      }
+    };
+
     recorder.onstop = () => { finish(sessionRef.current, recorder.mimeType || mime); };
     recorder.onerror = () => {
       release();
       if (isRecordingRef.current) { chunksRef.current = []; recorderRef.current = null; busyRef.current = false; setState("idle"); setSeconds(0); setError("failed"); }
     };
 
-    try { recorder.start(); } catch { release(); recorderRef.current = null; busyRef.current = false; setError("failed"); return; }
+    try {
+      // timeslice: emit a dataavailable event every INTERIM_INTERVAL_MS
+      recorder.start(INTERIM_INTERVAL_MS);
+    } catch {
+      release(); recorderRef.current = null; busyRef.current = false; setError("failed"); return;
+    }
 
     const startedAt = Date.now();
     setSeconds(0); setState("recording");
     tickRef.current = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     limitRef.current = window.setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, MAX_RECORD_SECONDS * 1000);
-  }, [finish, release]);
+  }, [finish, release, sendInterim]);
 
   const start = useCallback(async (): Promise<void> => {
     if (busyRef.current) return;
@@ -309,18 +397,21 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     setError(null); keepPending(null);
     const session = sessionRef.current + 1; sessionRef.current = session;
 
-    // Try Web Speech API first for real-time typing
+    // Try Web Speech API first for real-time typing (may fail in some regions)
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    
+
     if (SpeechRecognition) {
       try {
         const recognition = new SpeechRecognition();
-        recognition.lang = languageRef.current || "fa-IR";
+        // Use proper language codes (e.g. fa-IR, en-US, zh-CN, hi-IN)
+        const langMap: Record<string, string> = { fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN" };
+        recognition.lang = langMap[languageRef.current] || languageRef.current || "en-US";
         recognition.interimResults = true;
         recognition.continuous = true;
         recognitionRef.current = recognition;
 
         let finalTranscript = "";
+        let webSpeechFailed = false;
 
         recognition.onresult = (event: any) => {
           let interim = "";
@@ -331,25 +422,33 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
               interim += event.results[i][0].transcript;
             }
           }
-          if (onInterimTextRef.current) onInterimTextRef.current(interim);
+          if (onInterimTextRef.current) onInterimTextRef.current((finalTranscript + interim).trim());
         };
 
         recognition.onerror = (event: any) => {
           console.warn("Web Speech API error:", event.error);
-          if (event.error === "network" || event.error === "service-not-allowed") {
-            // Fallback to MediaRecorder if browser API fails
-            recognition.abort();
+          // Fall back to MediaRecorder if browser API is blocked/fails
+          if (
+            event.error === "network" ||
+            event.error === "service-not-allowed" ||
+            event.error === "not-allowed" ||
+            event.error === "aborted"
+          ) {
+            webSpeechFailed = true;
+            try { recognition.abort(); } catch {}
             recognitionRef.current = null;
-            void startMediaRecorder();
+            if (isRecordingRef.current) {
+              void startMediaRecorder();
+            }
           } else {
             setError(micErrorCode(event)); setState("idle"); busyRef.current = false; isRecordingRef.current = false;
           }
         };
 
         recognition.onend = () => {
+          if (webSpeechFailed) return; // Fallback handles everything
           if (isRecordingRef.current) {
-            // Restart automatically to keep listening (like Claude)
-            try { recognition.start(); } catch (e) {}
+            try { recognition.start(); } catch {}
           } else {
             setState("idle"); busyRef.current = false;
             if (finalTranscript.trim() && onTextRef.current) {
@@ -369,14 +468,18 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       }
     }
 
-    // Fallback to MediaRecorder if not supported
+    // Fallback: MediaRecorder + backend streaming
     await startMediaRecorder();
   }, [keepPending, startMediaRecorder]);
 
   const stop = useCallback((): void => {
     isRecordingRef.current = false;
+    if (interimAbortRef.current) {
+      try { interimAbortRef.current.abort(); } catch {}
+      interimAbortRef.current = null;
+    }
     if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch (e) {}
+      try { recognitionRef.current.stop(); } catch {}
       return;
     }
     const recorder = recorderRef.current;
@@ -395,7 +498,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const cancel = useCallback((): void => {
     isRecordingRef.current = false;
     sessionRef.current += 1;
-    if (recognitionRef.current) { try { recognitionRef.current.abort(); } catch (e) {} recognitionRef.current = null; }
+    if (interimAbortRef.current) { try { interimAbortRef.current.abort(); } catch {} interimAbortRef.current = null; }
+    if (recognitionRef.current) { try { recognitionRef.current.abort(); } catch {} recognitionRef.current = null; }
     if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
     const recorder = recorderRef.current; recorderRef.current = null;
     if (recorder && recorder.state !== "inactive") recorder.stop();
@@ -403,13 +507,14 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     if (onInterimTextRef.current) onInterimTextRef.current("");
   }, [keepPending, release]);
 
-  const clearError = useCallback((): void => setError(null), []);
+  const clearError = useCallback(() => setError(null), []);
 
   useEffect(() => {
     return () => {
       isRecordingRef.current = false;
       sessionRef.current += 1;
-      if (recognitionRef.current) { try { recognitionRef.current.abort(); } catch (e) {} }
+      if (interimAbortRef.current) { try { interimAbortRef.current.abort(); } catch {} }
+      if (recognitionRef.current) { try { recognitionRef.current.abort(); } catch {} }
       if (abortRef.current) abortRef.current.abort();
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== "inactive") recorder.stop();
