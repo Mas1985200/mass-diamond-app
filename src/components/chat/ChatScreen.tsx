@@ -333,6 +333,9 @@ export default function ChatScreen() {
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const choicesActiveId = !isSending && !isStreaming && lastAssistant ? lastAssistant.id : null;
   const activeAction = activeId === VIDEO_ACTION.id ? VIDEO_ACTION : null;
+  
+  // THIS IS THE FIX: Force English placeholder on the initial empty screen
+  const placeholder = activeAction?.hint ?? (hasMessages ? uiText.placeholder : "How can I help you?");
 
   const scrollToBottom = useCallback((): void => { const element = mainRef.current; if (!element) return; element.scrollTop = element.scrollHeight; lastScrollTopRef.current = element.scrollTop; }, []);
   const refreshLocation = useCallback(async (): Promise<void> => { try { locationRef.current = await readPosition(8000, 60_000); } catch { /* Keep the previous fix. */ } }, []);
@@ -436,7 +439,7 @@ export default function ChatScreen() {
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
-          <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={activeAction?.hint ?? uiText.placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
+          <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
 
           <div className="flex items-center justify-between pt-2" dir="ltr">
             <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event: ChangeEvent<HTMLInputElement>) => void handleFilesChosen(event)} />
