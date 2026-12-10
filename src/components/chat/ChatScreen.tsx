@@ -43,7 +43,6 @@ const NO_PAGE_ZOOM = "pan-x pan-y";
 const TILE_SIZE = 256;
 const PREVIEW_ZOOM = 16;
 const PREVIEW_HEIGHT = 168;
-const VOICE_LANGUAGE = "fa";
 const VOICE_ERROR_VISIBLE_MS = 6_000;
 const VOICE_CONTEXT_MESSAGES = 3;
 const VOICE_CONTEXT_MESSAGE_CHARS = 200;
@@ -319,18 +318,18 @@ export default function ChatScreen() {
   const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
 
-  // Store the base draft when voice recording starts to combine with interim text
+  // When voice starts, we save the current draft as "base". Interim and final
+  // voice text gets appended to this base so the user's typed text is preserved.
   const baseDraftRef = useRef("");
 
   const voice = useVoiceInput({ 
-    language: VOICE_LANGUAGE, 
+    // Use the current UI language dynamically
+    language: lang, 
     onText: (text: string): void => { 
-      // Final text: update the base draft permanently
       const base = baseDraftRef.current;
       setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text); 
     }, 
     onInterimText: (text: string): void => {
-      // Real-time text: show it visually by appending to base draft
       const base = baseDraftRef.current;
       setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text);
     },
@@ -379,7 +378,6 @@ export default function ChatScreen() {
     const text = raw.trim(); 
     if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
     
-    // *** AUTO LANGUAGE DETECTION ***
     if (text.length > 0) {
       const detected = detectLanguageFromText(text);
       if (detected && detected !== language) {
@@ -413,7 +411,7 @@ export default function ChatScreen() {
   const handleMic = () => { 
     if (voice.state === "recording") { voice.stop(); return; } 
     if (voice.state === "idle") { 
-      baseDraftRef.current = draft; // Store current draft before starting voice
+      baseDraftRef.current = draft; // Save current draft before voice starts
       void voice.start(); 
     } 
   };
