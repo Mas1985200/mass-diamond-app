@@ -302,7 +302,9 @@ function buildVoiceContext(messages: readonly { readonly role: string; readonly 
 
 export default function ChatScreen() {
   const { language, direction, setLanguage } = useI18n();
-  const uiText = CHAT_UI_TEXT[language as keyof typeof CHAT_UI_TEXT] || CHAT_UI_TEXT.en;
+  // Safe type assertion to prevent tsc errors
+  const lang = language === "fa" ? "fa" : language === "zh" ? "zh" : language === "hi" ? "hi" : "en";
+  const uiText = CHAT_UI_TEXT[lang];
 
   const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset } = useChat();
   const [draft, setDraft] = useState("");
@@ -433,7 +435,7 @@ export default function ChatScreen() {
           {activeAction && (<div className="flex flex-wrap items-center gap-2 pb-2"><span className="inline-flex items-center gap-2 rounded-full border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-3 py-1 text-xs text-primary"><span className="shrink-0">{activeAction.icon}</span><span>{activeAction.label}</span><button type="button" onClick={() => setActiveId(null)} aria-label={uiText.cancelMode} className="flex h-5 w-5 items-center justify-center rounded-full text-base leading-none text-text-subtle transition-colors hover:text-primary">×</button></span></div>)}
           {isVideoBlocked(activeId) && (<p role="status" className="pb-1 text-xs text-text-subtle">{VIDEO_TEXT.engineNotReady}</p>)}
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
-          {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
+          {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? (uiText.photoError as Record<AttachErrorCode, string>)[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={activeAction?.hint ?? uiText.placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
 
