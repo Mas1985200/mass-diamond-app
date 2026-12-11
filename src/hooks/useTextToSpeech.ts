@@ -35,7 +35,6 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const langRef = useRef(options.language);
 
   useEffect(() => {
@@ -73,8 +72,6 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utteranceRef.current = utterance;
-
     const targetLang = mapLanguage(langRef.current);
     utterance.lang = targetLang;
 
@@ -98,8 +95,7 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
       setSpeakingId(null);
     };
 
-    utterance.onerror = (e) => {
-      console.warn("TTS error:", e);
+    utterance.onerror = () => {
       setState("idle");
       setSpeakingId(null);
     };
