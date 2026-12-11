@@ -8,7 +8,6 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
-import { useTextToSpeech } from "../../hooks/useTextToSpeech";
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
@@ -334,8 +333,6 @@ export default function ChatScreen() {
     getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) 
   });
 
-  const { stop: stopTts, speak: speakTts, supported: ttsSupported, speakingId: ttsSpeakingId } = useTextToSpeech({ language: lang });
-  
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
   const voiceBusy = voice.state !== "idle";
@@ -361,7 +358,7 @@ export default function ChatScreen() {
   useEffect(() => { const viewport = window.visualViewport; if (!viewport) return; const update = () => { lastResizeAtRef.current = Date.now(); setViewportHeight(Math.round(viewport.height * viewport.scale)); if (viewport.scale <= 1.01) window.scrollTo(0, 0); }; update(); viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update); return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); }; }, []);
   useEffect(() => { if (hasMessages) return; const element = mainRef.current; if (element) element.scrollTop = element.scrollHeight; }, [viewportHeight, hasMessages]);
   useEffect(() => { if (hasMessages && !chatHistoryPushedRef.current) { window.history.pushState({ mdChat: true }, ""); chatHistoryPushedRef.current = true; } if (!hasMessages) { chatHistoryPushedRef.current = false; stickToBottomRef.current = true; touchingRef.current = false; lastScrollTopRef.current = 0; setShowJump(false); } }, [hasMessages]);
-  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); stopTts(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice, stopTts]);
+  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice]);
   useEffect(() => { if (!voice.error || voice.canRetry) return; const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS); return () => { window.clearTimeout(timer); }; }, [voice.error, voice.canRetry, clearVoiceError]);
   useEffect(() => { const next = pathForMode(activeId, window.location.pathname); if (next !== null) window.history.replaceState(window.history.state, "", next); }, [activeId]);
   useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, activeId]);
@@ -377,8 +374,6 @@ export default function ChatScreen() {
   const submit = async (raw: string) => { 
     const text = raw.trim(); 
     if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
-    
-    stopTts(); 
 
     if (text.length > 0) {
       const detected = detectLanguageFromText(text);
@@ -413,7 +408,6 @@ export default function ChatScreen() {
   const handleMic = () => { 
     if (voice.state === "recording") { voice.stop(); return; } 
     if (voice.state === "idle") { 
-      stopTts(); 
       baseDraftRef.current = draft; 
       void voice.start(); 
     } 
@@ -422,8 +416,8 @@ export default function ChatScreen() {
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); stopTts(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
-  const handleSignOut = () => { cancelVoice(); stopTts(); void supabase.auth.signOut(); };
+  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
+  const handleSignOut = () => { cancelVoice(); void supabase.auth.signOut(); };
 
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
@@ -449,27 +443,6 @@ export default function ChatScreen() {
                   <div className="md-prose w-full px-1 text-[15px] text-text">
                     {(() => { const live = message.id === choicesActiveId; const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0; const chosenNow = picked && picked.messageId === message.id ? picked.answers : []; let groupIndex = 0; return splitAssistantContent(message.content).map((part, index) => { if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />); return splitChoices(part.text).map((piece, pieceIndex) => { if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />); const mine = groupIndex; groupIndex += 1; if (!live) return null; return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />); }); }); })()}
                   </div>
-                  
-                  {/* TTS Play Button for Assistant Messages */}
-                  {ttsSupported && !live && message.content.trim().length > 0 && (
-                    <div className="mt-1 flex items-center gap-2">
-                      <button 
-                        type="button" 
-                        onClick={() => {
-                          if (ttsSpeakingId === message.id) {
-                            stopTts();
-                          } else {
-                            const textToSpeak = message.content.replace(/:::md-[^:]+:::/g, "").replace(/[*_`#]/g, "").trim();
-                            if (textToSpeak) speakTts(textToSpeak, message.id);
-                          }
-                        }}
-                        className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors ${ttsSpeakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
-                      >
-                        {ttsSpeakingId === message.id ? <SpeakerWaveIcon /> : <SpeakerIcon />}
-                        <span>{ttsSpeakingId === message.id ? uiText.stopListen : uiText.listen}</span>
-                      </button>
-                    </div>
-                  )}
                 </li>
               )
             )}
@@ -516,7 +489,5 @@ function StopIcon() { return (<svg {...iconProps()}><rect x="7" y="7" width="10"
 function SignOutIcon() { return (<svg {...iconProps()}><path d="M9 4H5v16h4" /><path d="m16 8 4 4-4 4" /><path d="M20 12H9" /></svg>); }
 function BackIcon() { return (<svg {...iconProps()}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>); }
 function DownIcon() { return (<svg {...iconProps()}><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>); }
-function SpeakerIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>); }
-function SpeakerWaveIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /><line x1="1" y1="1" x2="23" y2="23" /></svg>); }
 
 // end of ChatScreen.tsx
