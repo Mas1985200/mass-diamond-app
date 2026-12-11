@@ -334,8 +334,7 @@ export default function ChatScreen() {
     getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) 
   });
 
-  const tts = useTextToSpeech({ language: lang });
-  const { stop: stopTts, speak: speakTts, supported: ttsSupported, speakingId: ttsSpeakingId } = tts;
+  const { stop: stopTts, speak: speakTts, supported: ttsSupported, speakingId: ttsSpeakingId } = useTextToSpeech({ language: lang });
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
@@ -460,7 +459,6 @@ export default function ChatScreen() {
                           if (ttsSpeakingId === message.id) {
                             stopTts();
                           } else {
-                            // Clean markdown and markers before speaking
                             const textToSpeak = message.content.replace(/:::md-[^:]+:::/g, "").replace(/[*_`#]/g, "").trim();
                             if (textToSpeak) speakTts(textToSpeak, message.id);
                           }
