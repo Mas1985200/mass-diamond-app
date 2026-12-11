@@ -13,8 +13,6 @@ export interface TextToSpeech {
   readonly speakingId: string | null;
   readonly speak: (text: string, id: string) => void;
   readonly stop: () => void;
-  readonly pause: () => void;
-  readonly resume: () => void;
 }
 
 function isTtsSupported(): boolean {
@@ -105,25 +103,11 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
     }, 50);
   }, []);
 
-  const pause = useCallback(() => {
-    if (!isTtsSupported()) return;
-    window.speechSynthesis.pause();
-    setState("paused");
-  }, []);
-
-  const resume = useCallback(() => {
-    if (!isTtsSupported()) return;
-    window.speechSynthesis.resume();
-    setState("speaking");
-  }, []);
-
   return {
     supported,
     state,
     speakingId,
     speak,
     stop,
-    pause,
-    resume,
   };
 }
