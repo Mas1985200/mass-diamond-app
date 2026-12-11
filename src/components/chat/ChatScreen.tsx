@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
+import { useTextToSpeech } from "../../hooks/useTextToSpeech"; // <-- TTS Imported
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
@@ -51,22 +52,22 @@ const CHAT_UI_TEXT = {
   fa: {
     placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
     photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس.` },
-    cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی",
+    cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی", listen: "شنیدن", stopListen: "توقف",
   },
   en: {
     placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
     photoError: { unsupported: "Only images are supported.", unreadable: "Photo could not be read.", limit: `Max ${MAX_PHOTOS} photos.` },
-    cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice",
+    cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice", listen: "Listen", stopListen: "Stop",
   },
   zh: {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
-    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音",
+    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", stopListen: "停止",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
     photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
-    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़",
+    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", stopListen: "रोकें",
   }
 };
 
@@ -318,12 +319,9 @@ export default function ChatScreen() {
   const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
 
-  // When voice starts, we save the current draft as "base". Interim and final
-  // voice text gets appended to this base so the user's typed text is preserved.
   const baseDraftRef = useRef("");
 
   const voice = useVoiceInput({ 
-    // Use the current UI language dynamically
     language: lang, 
     onText: (text: string): void => { 
       const base = baseDraftRef.current;
@@ -335,6 +333,8 @@ export default function ChatScreen() {
     },
     getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) 
   });
+
+  const tts = useTextToSpeech({ language: lang });
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
@@ -361,7 +361,7 @@ export default function ChatScreen() {
   useEffect(() => { const viewport = window.visualViewport; if (!viewport) return; const update = () => { lastResizeAtRef.current = Date.now(); setViewportHeight(Math.round(viewport.height * viewport.scale)); if (viewport.scale <= 1.01) window.scrollTo(0, 0); }; update(); viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update); return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); }; }, []);
   useEffect(() => { if (hasMessages) return; const element = mainRef.current; if (element) element.scrollTop = element.scrollHeight; }, [viewportHeight, hasMessages]);
   useEffect(() => { if (hasMessages && !chatHistoryPushedRef.current) { window.history.pushState({ mdChat: true }, ""); chatHistoryPushedRef.current = true; } if (!hasMessages) { chatHistoryPushedRef.current = false; stickToBottomRef.current = true; touchingRef.current = false; lastScrollTopRef.current = 0; setShowJump(false); } }, [hasMessages]);
-  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice]);
+  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); tts.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice, tts]);
   useEffect(() => { if (!voice.error || voice.canRetry) return; const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS); return () => { window.clearTimeout(timer); }; }, [voice.error, voice.canRetry, clearVoiceError]);
   useEffect(() => { const next = pathForMode(activeId, window.location.pathname); if (next !== null) window.history.replaceState(window.history.state, "", next); }, [activeId]);
   useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, activeId]);
@@ -378,6 +378,8 @@ export default function ChatScreen() {
     const text = raw.trim(); 
     if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
     
+    tts.stop(); // Stop playing AI voice when sending a new message
+
     if (text.length > 0) {
       const detected = detectLanguageFromText(text);
       if (detected && detected !== language) {
@@ -411,7 +413,8 @@ export default function ChatScreen() {
   const handleMic = () => { 
     if (voice.state === "recording") { voice.stop(); return; } 
     if (voice.state === "idle") { 
-      baseDraftRef.current = draft; // Save current draft before voice starts
+      tts.stop(); 
+      baseDraftRef.current = draft; 
       void voice.start(); 
     } 
   };
@@ -419,8 +422,8 @@ export default function ChatScreen() {
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
-  const handleSignOut = () => { cancelVoice(); void supabase.auth.signOut(); };
+  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); tts.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
+  const handleSignOut = () => { cancelVoice(); tts.stop(); void supabase.auth.signOut(); };
 
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
@@ -442,7 +445,31 @@ export default function ChatScreen() {
               message.role === "user" ? (
                 <li key={message.id} className="flex justify-end"><div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-3 text-[15px] leading-7 text-text">{message.thumbs && message.thumbs.length > 0 && (<div className={message.content ? "mb-2" : ""}><MessageThumbs thumbs={message.thumbs} /></div>)}{message.content}</div></li>
               ) : (
-                <li key={message.id} className="w-full"><div className="md-prose w-full px-1 text-[15px] text-text">{(() => { const live = message.id === choicesActiveId; const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0; const chosenNow = picked && picked.messageId === message.id ? picked.answers : []; let groupIndex = 0; return splitAssistantContent(message.content).map((part, index) => { if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />); return splitChoices(part.text).map((piece, pieceIndex) => { if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />); const mine = groupIndex; groupIndex += 1; if (!live) return null; return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />); }); }); })()}</div></li>
+                <li key={message.id} className="w-full">
+                  <div className="md-prose w-full px-1 text-[15px] text-text">
+                    {(() => { const live = message.id === choicesActiveId; const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0; const chosenNow = picked && picked.messageId === message.id ? picked.answers : []; let groupIndex = 0; return splitAssistantContent(message.content).map((part, index) => { if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />); return splitChoices(part.text).map((piece, pieceIndex) => { if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />); const mine = groupIndex; groupIndex += 1; if (!live) return null; return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />); }); }); })()}
+                  </div>
+                  
+                  {/* TTS Play Button for Assistant Messages */}
+                  {tts.supported && !live && (
+                    <div className="mt-1 flex items-center gap-2">
+                      <button 
+                        type="button" 
+                        onClick={() => {
+                          if (tts.speakingId === message.id) {
+                            tts.stop();
+                          } else {
+                            tts.speak(message.content, message.id);
+                          }
+                        }}
+                        className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors ${tts.speakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
+                      >
+                        {tts.speakingId === message.id ? <SpeakerWaveIcon /> : <SpeakerIcon />}
+                        <span>{tts.speakingId === message.id ? uiText.stopListen : uiText.listen}</span>
+                      </button>
+                    </div>
+                  )}
+                </li>
               )
             )}
             {showThinking && (<li className="flex w-full justify-start" dir="rtl" aria-live="polite"><div className="flex items-center gap-1.5 px-1 py-2" dir="ltr"><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "0ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "180ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "360ms" }} /></div></li>)}
@@ -480,7 +507,7 @@ export default function ChatScreen() {
   );
 }
 
-function iconProps() { return { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, className: "w-5 h-5" }; }
+function iconProps() { return { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, className: "w-4 h-4" }; }
 function PlusIcon() { return (<svg {...iconProps()}><path d="M12 5v14" /><path d="M5 12h14" /></svg>); }
 function WaveIcon() { return (<svg {...iconProps()}><path d="M4 10v4" /><path d="M8 6v12" /><path d="M12 3v18" /><path d="M16 7v10" /><path d="M20 10v4" /></svg>); }
 function MicIcon() { return (<svg {...iconProps()}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v3" /></svg>); }
@@ -488,5 +515,7 @@ function StopIcon() { return (<svg {...iconProps()}><rect x="7" y="7" width="10"
 function SignOutIcon() { return (<svg {...iconProps()}><path d="M9 4H5v16h4" /><path d="m16 8 4 4-4 4" /><path d="M20 12H9" /></svg>); }
 function BackIcon() { return (<svg {...iconProps()}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>); }
 function DownIcon() { return (<svg {...iconProps()}><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>); }
+function SpeakerIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>); }
+function SpeakerWaveIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /><line x1="1" y1="1" x2="23" y2="23" /></svg>); }
 
 // end of ChatScreen.tsx
