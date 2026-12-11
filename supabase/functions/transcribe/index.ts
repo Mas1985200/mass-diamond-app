@@ -5,7 +5,6 @@ const GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 const DEFAULT_MODEL = "whisper-large-v3";
-// SWITCHING TO LLAMA 3.3 FOR SUPERIOR PERSIAN CORRECTION
 const DEFAULT_FIX_MODEL = "llama-3.3-70b-versatile";
 const FALLBACK_FIX_MODEL = "llama-3.1-8b-instant";
 
@@ -27,10 +26,8 @@ const FIX_TOTAL_BUDGET_MS = 12_000;
 const FIX_MIN_ATTEMPT_MS = 1_500;
 const FIX_MIN_CHARS = 3;
 const FIX_MAX_CHARS = 1_200;
-const FIX_MAX_CHANGE = 0.7; // Allow more changes for aggressive spelling correction
 const FIX_MAX_OUTPUT_TOKENS = 2_500;
 
-// ANTI-HALLUCINATION BLACKLIST
 const HALLUCINATION_PHRASES = [
   "thank you for watching", "subscribe to my channel", "please subscribe",
   "amara.org", "subtitles by", "transcribed by", "thanks for watching",
@@ -42,28 +39,34 @@ function isHallucination(text: string): boolean {
   return HALLUCINATION_PHRASES.some((phrase) => lower.includes(phrase) && text.length < 50);
 }
 
-// PERSIAN PRE-PROCESSING
 function preprocessPersian(text: string, lang: string): string {
   if (lang !== "fa") return text;
   return text
-    .replace(/\u064A/g, "\u06CC")
-    .replace(/\u0643/g, "\u06A9")
-    .replace(/\u0629/g, "\u0647")
-    .replace(/\u0623|\u0625|\u0622/g, "\u0627")
-    .replace(/\u0640/g, "");
+    .replace(/\u064A/g, "\u06CC") // ي → ی
+    .replace(/\u0643/g, "\u06A9") // ك → ک
+    .replace(/\u0629/g, "\u0647") // ة → ه
+    .replace(/\u0623|\u0625|\u0622/g, "\u0627") // أ إ آ → ا
+    .replace(/\u0640/g, ""); // remove tatweel
 }
 
-// AGGRESSIVE PERSIAN CORRECTION PROMPT
+// FEW-SHOT PROMPT: Teaching the AI exactly how to fix Persian STT errors
 const FIX_INSTRUCTION = [
-  "You are an expert native Persian (Farsi) editor and speech-to-text corrector. The text inside <transcript> is a raw, messy transcription of a person speaking colloquially.",
-  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually meant.",
+  "You are an expert native Persian (Farsi) editor and speech-to-text corrector. The text inside <transcript> is a raw, messy transcription of a person speaking colloquially to an AI assistant.",
+  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually meant, fixing both spelling and acoustic misrecognitions.",
+  "",
+  "EXAMPLES OF FIXES YOU MUST MAKE:",
+  "- 'دقیقه' in the context of 'دقت' -> 'دقتت' (e.g., 'تو چرا دقیقه پایینه' -> 'تو چرا دقتت پایینه')",
+  "- 'بکم' -> 'کنم'",
+  "- 'دیپ سبک' or 'دیپ سیک' (DeepSeek) -> 'دیپ سیک'",
+  "- 'میخوایی' -> 'می‌خوای'",
+  "- 'نظیره' -> 'نظریه'",
+  "- Add proper half-spaces (نیم‌فاصله) to all prefixes and suffixes (e.g., 'میخوام' -> 'می‌خوام', 'کتابها' -> 'کتاب‌ها').",
   "",
   "CRITICAL RULES:",
-  "1. Fix ALL phonetic misrecognitions (e.g., 'نظیره' -> 'نظریه', 'دقیقه تو' -> 'دقتت رو', 'نمیخوایی' -> 'نمی‌خوای').",
-  "2. Apply proper Persian half-spaces (نیم‌فاصله) to all prefixes and suffixes (e.g., 'میخوام' -> 'می‌خوام', 'کتابها' -> 'کتاب‌ها').",
-  "3. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
-  "4. Add natural punctuation (، and .).",
-  "5. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
+  "1. Fix ALL phonetic misrecognitions based on the context of the sentence.",
+  "2. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
+  "3. Add natural punctuation (، and .).",
+  "4. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
   "",
   "Output ONLY the corrected text, nothing else.",
 ].join("\n");
@@ -210,10 +213,10 @@ type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly
 
 async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
-    model, temperature: 0, max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
+    model, temperature: 0.1, // Slight temperature to allow creative fixing of grammar, but not too much
+    max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
     messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `<transcript>${raw}</transcript>` }],
   };
-  if (model.startsWith("openai/gpt-oss")) body.reasoning_effort = "medium";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -274,8 +277,6 @@ const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (s
 async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
   const forcedLang = expected || "fa";
-  
-  // Prompt to keep Whisper focused on the language
   const prompt = forcedLang === "fa" ? "این یک پیام صوتی فارسی است." : "This is a voice message.";
 
   const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
