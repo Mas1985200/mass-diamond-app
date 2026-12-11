@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
-import { useTextToSpeech } from "../../hooks/useTextToSpeech"; // <-- TTS Imported
+import { useTextToSpeech } from "../../hooks/useTextToSpeech";
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
@@ -335,7 +335,7 @@ export default function ChatScreen() {
   });
 
   const tts = useTextToSpeech({ language: lang });
-  const { stop: stopTts } = tts; // <-- Destructure stop to use in dependencies
+  const { stop: stopTts, speak: speakTts, supported: ttsSupported, speakingId: ttsSpeakingId } = tts;
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
@@ -379,7 +379,7 @@ export default function ChatScreen() {
     const text = raw.trim(); 
     if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
     
-    stopTts(); // <-- FIXED
+    stopTts(); 
 
     if (text.length > 0) {
       const detected = detectLanguageFromText(text);
@@ -414,7 +414,7 @@ export default function ChatScreen() {
   const handleMic = () => { 
     if (voice.state === "recording") { voice.stop(); return; } 
     if (voice.state === "idle") { 
-      stopTts(); // <-- FIXED
+      stopTts(); 
       baseDraftRef.current = draft; 
       void voice.start(); 
     } 
@@ -452,21 +452,23 @@ export default function ChatScreen() {
                   </div>
                   
                   {/* TTS Play Button for Assistant Messages */}
-                  {tts.supported && !live && (
+                  {ttsSupported && !live && message.content.trim().length > 0 && (
                     <div className="mt-1 flex items-center gap-2">
                       <button 
                         type="button" 
                         onClick={() => {
-                          if (tts.speakingId === message.id) {
+                          if (ttsSpeakingId === message.id) {
                             stopTts();
                           } else {
-                            tts.speak(message.content, message.id);
+                            // Clean markdown and markers before speaking
+                            const textToSpeak = message.content.replace(/:::md-[^:]+:::/g, "").replace(/[*_`#]/g, "").trim();
+                            if (textToSpeak) speakTts(textToSpeak, message.id);
                           }
                         }}
-                        className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors ${tts.speakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
+                        className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors ${ttsSpeakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
                       >
-                        {tts.speakingId === message.id ? <SpeakerWaveIcon /> : <SpeakerIcon />}
-                        <span>{tts.speakingId === message.id ? uiText.stopListen : uiText.listen}</span>
+                        {ttsSpeakingId === message.id ? <SpeakerWaveIcon /> : <SpeakerIcon />}
+                        <span>{ttsSpeakingId === message.id ? uiText.stopListen : uiText.listen}</span>
                       </button>
                     </div>
                   )}
