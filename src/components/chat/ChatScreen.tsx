@@ -477,8 +477,8 @@ export default function ChatScreen() {
                     })}
                   </div>
                   
-                  {/* TTS Play Button for Assistant Messages */}
-                  {ttsSupported && !live && message.content.trim().length > 0 && (
+                  {/* TTS Play Button for ALL Assistant Messages */}
+                  {ttsSupported && message.content.trim().length > 0 && (
                     <div className="mt-1 flex items-center gap-2">
                       <button 
                         type="button" 
