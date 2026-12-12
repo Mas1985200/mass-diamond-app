@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
-import { useTextToSpeech } from "../../hooks/useTextToSpeech";
+import { useTextToSpeech, cleanTextForSpeech } from "../../hooks/useTextToSpeech";
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
@@ -477,7 +477,7 @@ export default function ChatScreen() {
                     })}
                   </div>
                   
-                  {/* TTS Play Button for ALL Assistant Messages */}
+                  {/* TTS Play Button - speaks only the visible text, not the card data */}
                   {ttsSupported && message.content.trim().length > 0 && (
                     <div className="mt-1 flex items-center gap-2">
                       <button 
@@ -486,8 +486,13 @@ export default function ChatScreen() {
                           if (ttsSpeakingId === message.id) {
                             stopTts();
                           } else {
-                            const textToSpeak = message.content.replace(/:::md-[^:]+:::/g, "").replace(/[*_`#]/g, "").trim();
-                            if (textToSpeak) speakTts(textToSpeak, message.id);
+                            const parts = splitAssistantContent(message.content);
+                            const textOnly = parts
+                              .filter((p): p is { kind: "text"; text: string } => p.kind === "text")
+                              .map(p => p.text)
+                              .join(" ");
+                            const cleaned = cleanTextForSpeech(textOnly);
+                            if (cleaned) speakTts(cleaned, message.id);
                           }
                         }}
                         className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors ${ttsSpeakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
