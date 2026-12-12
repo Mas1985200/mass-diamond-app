@@ -441,13 +441,40 @@ export default function ChatScreen() {
       <main ref={mainRef} onScroll={handleScroll} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onWheel={handleWheel} style={{ touchAction: NO_PAGE_ZOOM }} className="z-10 flex-1 overflow-y-auto px-6">
         {hasMessages ? (
           <ul ref={listRef} dir="ltr" className="mx-auto flex w-full max-w-2xl flex-col gap-5 py-6">
-            {messages.map((message) =>
-              message.role === "user" ? (
-                <li key={message.id} className="flex justify-end"><div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-3 text-[15px] leading-7 text-text">{message.thumbs && message.thumbs.length > 0 && (<div className={message.content ? "mb-2" : ""}><MessageThumbs thumbs={message.thumbs} /></div>)}{message.content}</div></li>
-              ) : (
+            {messages.map((message) => {
+              if (message.role === "user") {
+                return (
+                  <li key={message.id} className="flex justify-end">
+                    <div dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-[rgba(57,255,136,0.35)] bg-[rgba(57,255,136,0.08)] px-4 py-3 text-[15px] leading-7 text-text">
+                      {message.thumbs && message.thumbs.length > 0 && (
+                        <div className={message.content ? "mb-2" : ""}>
+                          <MessageThumbs thumbs={message.thumbs} />
+                        </div>
+                      )}
+                      {message.content}
+                    </div>
+                  </li>
+                );
+              }
+
+              const live = message.id === choicesActiveId;
+              const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0;
+              const chosenNow = picked && picked.messageId === message.id ? picked.answers : [];
+              let groupIndex = 0;
+
+              return (
                 <li key={message.id} className="w-full">
                   <div className="md-prose w-full px-1 text-[15px] text-text">
-                    {(() => { const live = message.id === choicesActiveId; const total = live ? splitChoices(message.content).filter((piece) => piece.kind === "choices").length : 0; const chosenNow = picked && picked.messageId === message.id ? picked.answers : []; let groupIndex = 0; return splitAssistantContent(message.content).map((part, index) => { if (part.kind === "card") return (<CardView key={`card-${index}`} card={part.card} />); return splitChoices(part.text).map((piece, pieceIndex) => { if (piece.kind === "text") return (<MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />); const mine = groupIndex; groupIndex += 1; if (!live) return null; return (<ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />); }); }); })()}
+                    {splitAssistantContent(message.content).map((part, index) => {
+                      if (part.kind === "card") return <CardView key={`card-${index}`} card={part.card} />;
+                      return splitChoices(part.text).map((piece, pieceIndex) => {
+                        if (piece.kind === "text") return <MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />;
+                        const mine = groupIndex;
+                        groupIndex += 1;
+                        if (!live) return null;
+                        return <ChoiceRow key={`choices-${index}-${pieceIndex}`} options={piece.options} chosen={chosenNow[mine] ?? null} onPick={(option) => handlePickChoice(message.id, total, mine, option)} />;
+                      });
+                    })}
                   </div>
                   
                   {/* TTS Play Button for Assistant Messages */}
@@ -471,8 +498,8 @@ export default function ChatScreen() {
                     </div>
                   )}
                 </li>
-              )
-            )}
+              );
+            })}
             {showThinking && (<li className="flex w-full justify-start" dir="rtl" aria-live="polite"><div className="flex items-center gap-1.5 px-1 py-2" dir="ltr"><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "0ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "180ms" }} /><span className="md-thinking-dot h-2 w-2 rounded-full bg-primary" style={{ animationDelay: "360ms" }} /></div></li>)}
           </ul>
         ) : (
