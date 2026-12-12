@@ -19,7 +19,6 @@ function isTtsSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
-// Detect the dominant language of the text
 function detectTextLanguage(text: string): string {
   let persian = 0, chinese = 0, hindi = 0, latin = 0;
   for (const char of text) {
@@ -34,40 +33,22 @@ function detectTextLanguage(text: string): string {
   if (persian > total * 0.3) return "fa-IR";
   if (chinese > total * 0.3) return "zh-CN";
   if (hindi > total * 0.3) return "hi-IN";
-  if (latin > total * 0.3) return "en-US";
   return "en-US";
 }
 
-// Clean markdown/urls/emojis for speech
 export function cleanTextForSpeech(text: string): string {
   return text
-    // Remove card markers
     .replace(/:::md-[\w~-]+[^:]*:::/g, " ")
-    // Remove code blocks
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`[^`]*`/g, " ")
-    // Remove markdown links but keep the text
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    // Remove bare URLs
     .replace(/https?:\/\/\S+/gi, " ")
-    // Remove www URLs
     .replace(/\bwww\.\S+/gi, " ")
-    // Remove HTML tags
     .replace(/<[^>]+>/g, " ")
-    // Remove markdown emphasis/headers
-    .replace(/[*_#>~]/g, "")
-    // Remove list markers at start
+    .replace(/[*_#>~`|]/g, "")
     .replace(/^\s*[-*+•]\s+/gm, "")
     .replace(/^\s*\d+\.\s+/gm, "")
-    // Remove emojis and special unicode
-    .replace(/[\u{1F000}-\u{1FAFF}]/gu, "")
-    .replace(/[\u{2600}-\u{27BF}]/gu, "")
-    .replace(/[\u{2B00}-\u{2BFF}]/gu, "")
-    .replace(/[\uFE00-\uFE0F]/g, "")
-    .replace(/[\u200D]/g, "")
-    // Replace nbsp with space
     .replace(/\u00A0/g, " ")
-    // Collapse whitespace
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -90,9 +71,7 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
 
     const loadVoices = () => {
       const voices = window.speechSynthesis.getVoices();
-      if (voices.length > 0) {
-        voicesRef.current = voices;
-      }
+      if (voices.length > 0) voicesRef.current = voices;
     };
 
     loadVoices();
@@ -100,7 +79,7 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
 
-    const timer = setTimeout(loadVoices, 100);
+    const timer = setTimeout(loadVoices, 200);
 
     return () => {
       clearTimeout(timer);
@@ -122,23 +101,29 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
       voicesRef.current = window.speechSynthesis.getVoices();
     }
 
-    window.speechSynthesis.cancel();
+    const wasSpeaking = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+    if (wasSpeaking) {
+      window.speechSynthesis.cancel();
+    }
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
 
     const targetLang = detectTextLanguage(text);
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = targetLang;
-
-    const voices = voicesRef.current;
-    const exactMatch = voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
-    const baseLang = targetLang.split("-")[0].toLowerCase();
-    const partialMatch = voices.find((v) => v.lang.toLowerCase().startsWith(baseLang));
-
-    if (exactMatch) utterance.voice = exactMatch;
-    else if (partialMatch) utterance.voice = partialMatch;
-
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
+
+    const voices = voicesRef.current;
+    if (voices.length > 0) {
+      const baseLang = targetLang.split("-")[0].toLowerCase();
+      const match =
+        voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ??
+        voices.find((v) => v.lang.toLowerCase().startsWith(baseLang));
+      if (match) utterance.voice = match;
+    }
 
     utterance.onstart = () => {
       setState("speaking");
@@ -150,14 +135,25 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
       setSpeakingId(null);
     };
 
-    utterance.onerror = () => {
+    utterance.onerror = (e) => {
+      console.error("[TTS] error:", e);
       setState("idle");
       setSpeakingId(null);
     };
 
-    setTimeout(() => {
-      window.speechSynthesis.speak(utterance);
-    }, 30);
+    const speakNow = () => {
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        console.error("[TTS] speak failed:", err);
+      }
+    };
+
+    if (wasSpeaking) {
+      setTimeout(speakNow, 120);
+    } else {
+      speakNow();
+    }
   }, []);
 
   return {
