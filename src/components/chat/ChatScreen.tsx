@@ -462,7 +462,7 @@ export default function ChatScreen() {
               const chosenNow = picked && picked.messageId === message.id ? picked.answers : [];
               let groupIndex = 0;
 
-              // PRE-CALCULATE text for TTS so clicking is instant
+              // PRE-CALCULATE text for TTS
               const parts = splitAssistantContent(message.content);
               const textOnly = parts.filter((p): p is { kind: "text"; text: string } => p.kind === "text").map(p => p.text).join(" ");
               const speechText = cleanTextForSpeech(textOnly);
