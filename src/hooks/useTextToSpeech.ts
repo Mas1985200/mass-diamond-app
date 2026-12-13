@@ -19,10 +19,11 @@ function isTtsSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
+// Bulletproof Language Detector
 function detectTextLanguage(text: string): string {
   let persian = 0, chinese = 0, hindi = 0, latin = 0;
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
     if (code >= 0x0600 && code <= 0x06FF) persian++;
     else if (code >= 0x4E00 && code <= 0x9FFF) chinese++;
     else if (code >= 0x0900 && code <= 0x097F) hindi++;
@@ -30,9 +31,9 @@ function detectTextLanguage(text: string): string {
   }
   const total = persian + chinese + hindi + latin;
   if (total === 0) return "en-US";
-  if (persian > total * 0.3) return "fa-IR";
-  if (chinese > total * 0.3) return "zh-CN";
-  if (hindi > total * 0.3) return "hi-IN";
+  if (persian / total > 0.2) return "fa-IR";
+  if (chinese / total > 0.2) return "zh-CN";
+  if (hindi / total > 0.2) return "hi-IN";
   return "en-US";
 }
 
@@ -45,7 +46,7 @@ export function cleanTextForSpeech(text: string): string {
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/\bwww\.\S+/gi, " ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/[*_#>~|]/g, "")
+    .replace(/[*_#>|~]/g, "")
     .replace(/^\s*[-*+•]\s+/gm, "")
     .replace(/^\s*\d+\.\s+/gm, "")
     .replace(/\u00A0/g, " ")
@@ -67,11 +68,16 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
     if (!isTtsSupported()) return;
     setSupported(true);
     
-    // Pre-load voices (some browsers need this to trigger loading)
-    window.speechSynthesis.getVoices();
-    if (window.speechSynthesis.onvoiceschanged !== undefined) {
-      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
-    }
+    // UNLOCK ENGINE: Play a silent utterance on first load to unlock iOS/mobile Safari
+    const unlock = () => {
+      const u = new SpeechSynthesisUtterance("");
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+      window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("click", unlock);
+    };
+    window.addEventListener("touchstart", unlock, { once: true });
+    window.addEventListener("click", unlock, { once: true });
 
     return () => {
       window.speechSynthesis.cancel();
@@ -89,27 +95,28 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
     if (!isTtsSupported() || !text.trim()) return;
 
     const synth = window.speechSynthesis;
-    
-    // Stop any ongoing speech immediately
+
+    // Cancel any ongoing speech
     synth.cancel();
 
+    // If paused (iOS bug), resume
     if (synth.paused) {
       synth.resume();
     }
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = detectTextLanguage(text);
+    const targetLang = detectTextLanguage(text);
+    utterance.lang = targetLang;
     utterance.volume = 1.0;
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
 
-    // Try to assign the best matching voice
+    // Try to find the best voice
     const voices = synth.getVoices();
     if (voices.length > 0) {
-      const targetLang = utterance.lang.toLowerCase();
-      const baseLang = targetLang.split("-")[0];
+      const baseLang = targetLang.split("-")[0].toLowerCase();
       const match = 
-        voices.find(v => v.lang.toLowerCase() === targetLang) || 
+        voices.find(v => v.lang.toLowerCase() === targetLang.toLowerCase()) || 
         voices.find(v => v.lang.toLowerCase().startsWith(baseLang));
       if (match) utterance.voice = match;
     }
@@ -125,12 +132,12 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
     };
 
     utterance.onerror = (e) => {
-      console.error("[TTS] Error:", e);
+      console.error("[TTS] Browser rejected speech:", e);
       setState("idle");
       setSpeakingId(null);
     };
 
-    // Call speak IMMEDIATELY to preserve user gesture
+    // INSTANT CALL - No setTimeout, no async
     synth.speak(utterance);
   }, []);
 
