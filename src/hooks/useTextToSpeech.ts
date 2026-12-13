@@ -45,7 +45,7 @@ export function cleanTextForSpeech(text: string): string {
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/\bwww\.\S+/gi, " ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/[*_#>~`|]/g, "")
+    .replace(/[*_#>~|]/g, "")
     .replace(/^\s*[-*+•]\s+/gm, "")
     .replace(/^\s*\d+\.\s+/gm, "")
     .replace(/\u00A0/g, " ")
@@ -57,8 +57,6 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
   const [supported, setSupported] = useState(false);
   const [state, setState] = useState<TtsState>("idle");
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-
-  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const langRef = useRef(options.language);
 
   useEffect(() => {
@@ -68,21 +66,14 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
   useEffect(() => {
     if (!isTtsSupported()) return;
     setSupported(true);
-
-    const loadVoices = () => {
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length > 0) voicesRef.current = voices;
-    };
-
-    loadVoices();
+    
+    // Pre-load voices (some browsers need this to trigger loading)
+    window.speechSynthesis.getVoices();
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
     }
 
-    const timer = setTimeout(loadVoices, 200);
-
     return () => {
-      clearTimeout(timer);
       window.speechSynthesis.cancel();
     };
   }, []);
@@ -97,31 +88,29 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
   const speak = useCallback((text: string, id: string) => {
     if (!isTtsSupported() || !text.trim()) return;
 
-    if (voicesRef.current.length === 0) {
-      voicesRef.current = window.speechSynthesis.getVoices();
+    const synth = window.speechSynthesis;
+    
+    // Stop any ongoing speech immediately
+    synth.cancel();
+
+    if (synth.paused) {
+      synth.resume();
     }
 
-    const wasSpeaking = window.speechSynthesis.speaking || window.speechSynthesis.pending;
-    if (wasSpeaking) {
-      window.speechSynthesis.cancel();
-    }
-    if (window.speechSynthesis.paused) {
-      window.speechSynthesis.resume();
-    }
-
-    const targetLang = detectTextLanguage(text);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = targetLang;
+    utterance.lang = detectTextLanguage(text);
+    utterance.volume = 1.0;
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
-    utterance.volume = 1.0;
 
-    const voices = voicesRef.current;
+    // Try to assign the best matching voice
+    const voices = synth.getVoices();
     if (voices.length > 0) {
-      const baseLang = targetLang.split("-")[0].toLowerCase();
-      const match =
-        voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ??
-        voices.find((v) => v.lang.toLowerCase().startsWith(baseLang));
+      const targetLang = utterance.lang.toLowerCase();
+      const baseLang = targetLang.split("-")[0];
+      const match = 
+        voices.find(v => v.lang.toLowerCase() === targetLang) || 
+        voices.find(v => v.lang.toLowerCase().startsWith(baseLang));
       if (match) utterance.voice = match;
     }
 
@@ -136,24 +125,13 @@ export function useTextToSpeech(options: TextToSpeechOptions): TextToSpeech {
     };
 
     utterance.onerror = (e) => {
-      console.error("[TTS] error:", e);
+      console.error("[TTS] Error:", e);
       setState("idle");
       setSpeakingId(null);
     };
 
-    const speakNow = () => {
-      try {
-        window.speechSynthesis.speak(utterance);
-      } catch (err) {
-        console.error("[TTS] speak failed:", err);
-      }
-    };
-
-    if (wasSpeaking) {
-      setTimeout(speakNow, 120);
-    } else {
-      speakNow();
-    }
+    // Call speak IMMEDIATELY to preserve user gesture
+    synth.speak(utterance);
   }, []);
 
   return {
