@@ -462,10 +462,15 @@ export default function ChatScreen() {
               const chosenNow = picked && picked.messageId === message.id ? picked.answers : [];
               let groupIndex = 0;
 
+              // PRE-CALCULATE text for TTS so clicking is instant
+              const parts = splitAssistantContent(message.content);
+              const textOnly = parts.filter((p): p is { kind: "text"; text: string } => p.kind === "text").map(p => p.text).join(" ");
+              const speechText = cleanTextForSpeech(textOnly);
+
               return (
                 <li key={message.id} className="w-full">
                   <div className="md-prose w-full px-1 text-[15px] text-text">
-                    {splitAssistantContent(message.content).map((part, index) => {
+                    {parts.map((part, index) => {
                       if (part.kind === "card") return <CardView key={`card-${index}`} card={part.card} />;
                       return splitChoices(part.text).map((piece, pieceIndex) => {
                         if (piece.kind === "text") return <MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />;
@@ -477,8 +482,8 @@ export default function ChatScreen() {
                     })}
                   </div>
                   
-                  {/* TTS Play Button - speaks only the visible text, not the card data */}
-                  {ttsSupported && message.content.trim().length > 0 && (
+                  {/* TTS Play Button - instant click */}
+                  {ttsSupported && speechText.length > 0 && (
                     <div className="mt-1 flex items-center gap-2">
                       <button 
                         type="button" 
@@ -486,19 +491,7 @@ export default function ChatScreen() {
                           if (ttsSpeakingId === message.id) {
                             stopTts();
                           } else {
-                            try {
-                              const parts = splitAssistantContent(message.content);
-                              const textOnly = parts
-                                .filter((p): p is { kind: "text"; text: string } => p.kind === "text")
-                                .map(p => p.text)
-                                .join(" ");
-                              const cleaned = cleanTextForSpeech(textOnly);
-                              if (cleaned) {
-                                speakTts(cleaned, message.id);
-                              }
-                            } catch (err) {
-                              console.error("[TTS] Failed:", err);
-                            }
+                            speakTts(speechText, message.id);
                           }
                         }}
                         className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-colors ${ttsSpeakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
