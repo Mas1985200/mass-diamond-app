@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
-import { useSpeechSynthesis, cleanTextForSpeech } from "../../hooks/useSpeechSynthesis";
+import { useSpeechSynthesis } from "../../hooks/useSpeechSynthesis";
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
