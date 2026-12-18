@@ -107,7 +107,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const [canRetry, setCanRetry] = useState(false);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const recorderSessionRef = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const sessionRef = useRef(0);
@@ -122,7 +121,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const languageRef = useRef(options.language);
   const getContextRef = useRef(options.getContext);
   const isRecordingRef = useRef(false);
-  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     onTextRef.current = options.onText;
@@ -176,7 +174,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     } catch { code = "network"; serviceSaidRetry = true; }
 
     if (session !== sessionRef.current) return;
-    abortRef.current = null; busyRef.current = false; setState("idle"); setSeconds(0);
+    abortRef.current = null; busyRef.current = false; isRecordingRef.current = false; setState("idle"); setSeconds(0);
     keepPending(code !== null && shouldKeepRecording(code, serviceSaidRetry) ? { blob, requestId } : null);
 
     if (code) { setError(code); return; }
@@ -188,6 +186,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const finish = useCallback((session: number, mimeType: string): void => {
     release();
     if (session !== sessionRef.current) { chunksRef.current = []; return; }
+    isRecordingRef.current = false;
+    if (onInterimTextRef.current) onInterimTextRef.current("");
     const blob = new Blob(chunksRef.current, { type: mimeType || "audio/webm" });
     chunksRef.current = []; recorderRef.current = null;
 
@@ -238,7 +238,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     streamRef.current = stream;
     recorderRef.current = recorder;
-    recorderSessionRef.current = session;
     chunksRef.current = [];
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0 && session === sessionRef.current) chunksRef.current.push(event.data);
