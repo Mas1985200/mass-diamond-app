@@ -276,7 +276,7 @@ const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (s
 
 async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
-  const forcedLang = expected || "fa";
+  const forcedLang = expected;
   const prompt = forcedLang === "fa" ? "این یک پیام صوتی فارسی است." : "This is a voice message.";
 
   const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
@@ -285,7 +285,7 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, forcedLang);
 
-  const repaired = heardText ? await repairTranscript(heardText, apiKey) : unchanged("", "none");
+  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey) : unchanged(heardText, "none");
 
   return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, requestId }));
 }
@@ -315,6 +315,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     const rawLanguage = form.get("language");
     const expected = typeof rawLanguage === "string" && LANGUAGE_PATTERN.test(rawLanguage.trim().toLowerCase()) ? rawLanguage.trim().toLowerCase() : "";
+    if (!expected) return fail(requestId, 400, "BAD_REQUEST", "A valid transcription language is required.", false);
 
     const clientRequestId = readClientRequestId(form.get("request_id"));
 
