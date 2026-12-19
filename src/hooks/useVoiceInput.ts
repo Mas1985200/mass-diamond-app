@@ -191,6 +191,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const finish = useCallback((session: number, mimeType: string): void => {
     release();
     if (session !== sessionRef.current) { chunksRef.current = []; return; }
+    isRecordingRef.current = false;
     const blob = new Blob(chunksRef.current, { type: mimeType || "audio/webm" });
     chunksRef.current = []; recorderRef.current = null;
 
@@ -206,10 +207,10 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { 
-          channelCount: 1, 
-          echoCancellation: false, 
-          noiseSuppression: false, // Keeping raw audio is crucial for Whisper accuracy
-          autoGainControl: true 
+          channelCount: { ideal: 1 },
+          echoCancellation: { ideal: true },
+          noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true }
         },
       });
     } catch (failure) {
@@ -228,11 +229,16 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     try {
       recorder = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: AUDIO_BITS_PER_SECOND }) : new MediaRecorder(stream);
     } catch {
-      stream.getTracks().forEach((track) => track.stop()); busyRef.current = false; setError("unsupported"); return;
+      stream.getTracks().forEach((track) => track.stop());
+      isRecordingRef.current = false;
+      busyRef.current = false;
+      setState("idle");
+      setError("unsupported");
+      return;
     }
 
     streamRef.current = stream; recorderRef.current = recorder; chunksRef.current = [];
-    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+    recorder.ondataavailable = (e) => { if (e.data.size > 0 && session === sessionRef.current) chunksRef.current.push(e.data); };
     recorder.onstop = () => { finish(session, recorder.mimeType || mime); };
     recorder.onerror = () => {
       if (session !== sessionRef.current) return;
@@ -240,7 +246,15 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       if (isRecordingRef.current) { chunksRef.current = []; recorderRef.current = null; isRecordingRef.current = false; busyRef.current = false; setState("idle"); setSeconds(0); setError("failed"); }
     };
 
-    try { recorder.start(); } catch { release(); recorderRef.current = null; busyRef.current = false; setError("failed"); return; }
+    try { recorder.start(1000); } catch {
+      release();
+      recorderRef.current = null;
+      isRecordingRef.current = false;
+      busyRef.current = false;
+      setState("idle");
+      setError("failed");
+      return;
+    }
 
     const startedAt = Date.now();
     setSeconds(0); setState("recording");
@@ -328,6 +342,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         return;
       } catch (e) {
         console.warn("Failed to start Web Speech API, falling back...", e);
+        recognitionRef.current = null;
+        if (onInterimTextRef.current) onInterimTextRef.current("");
       }
     }
 
