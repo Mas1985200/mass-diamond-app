@@ -90,6 +90,7 @@ interface Sent {
   readonly user?: string;
   readonly requestId?: string;
   readonly bytes?: number;
+  readonly language?: string | null;
 }
 
 async function send(options: Sent): Promise<{
@@ -107,7 +108,7 @@ async function send(options: Sent): Promise<{
       type: "audio/webm",
     }),
   );
-  form.append("language", "fa");
+  if (options.language !== null) form.append("language", options.language ?? "fa");
 
   if (options.requestId) {
     form.append("request_id", options.requestId);
@@ -144,6 +145,15 @@ test("without sign-in nothing is done", async () => {
 
   assert.equal(answer.status, 401);
   assert.equal(errorCode(answer.body), "AUTH_REQUIRED");
+  assert.equal(speechCalls, before);
+});
+
+test("a missing transcription language is rejected instead of silently defaulting to Persian", async () => {
+  const before = speechCalls;
+  const answer = await send({ user: "user-no-language", language: null });
+
+  assert.equal(answer.status, 400);
+  assert.equal(errorCode(answer.body), "BAD_REQUEST");
   assert.equal(speechCalls, before);
 });
 

@@ -318,6 +318,7 @@ export default function ChatScreen() {
 
   const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset } = useChat();
   const [draft, setDraft] = useState("");
+  const [voicePreview, setVoicePreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(() => initialModeId(window.location.pathname));
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [showJump, setShowJump] = useState(false);
@@ -332,17 +333,17 @@ export default function ChatScreen() {
 
   const baseDraftRef = useRef("");
 
-  const voice = useVoiceInput({ 
-    language: lang, 
-    onText: (text: string): void => { 
-      const base = baseDraftRef.current;
-      setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text); 
-    }, 
-    onInterimText: (text: string): void => {
+  const voice = useVoiceInput({
+    language: lang,
+    onText: (text: string): void => {
       const base = baseDraftRef.current;
       setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text);
+      setVoicePreview("");
     },
-    getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current) 
+    onInterimText: (text: string): void => {
+      setVoicePreview(text);
+    },
+    getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current)
   });
 
   const speech = useSpeechSynthesis();
@@ -350,6 +351,8 @@ export default function ChatScreen() {
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
   const voiceBusy = voice.state !== "idle";
+  const liveVoicePreview = Boolean(voicePreview && (voice.state === "recording" || voice.state === "transcribing"));
+  const displayedDraft = liveVoicePreview ? `${draft}${draft.trim() ? " " : ""}${voicePreview}` : draft;
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null); const fileInputRef = useRef<HTMLInputElement | null>(null); const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const sheetEntryRef = useRef(false); const skipPopRef = useRef(false); const mainRef = useRef<HTMLElement | null>(null); const listRef = useRef<HTMLUListElement | null>(null);
@@ -375,7 +378,7 @@ export default function ChatScreen() {
   useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice, speech]);
   useEffect(() => { if (!voice.error || voice.canRetry) return; const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS); return () => { window.clearTimeout(timer); }; }, [voice.error, voice.canRetry, clearVoiceError]);
   useEffect(() => { const next = pathForMode(activeId, window.location.pathname); if (next !== null) window.history.replaceState(window.history.state, "", next); }, [activeId]);
-  useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, activeId]);
+  useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, voicePreview, activeId]);
   useEffect(() => { if (!hasMessages || !stickToBottomRef.current) return; if (!touchingRef.current) scrollToBottom(); const frame = requestAnimationFrame(() => { if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); return () => { cancelAnimationFrame(frame); }; }, [messages, showThinking, error, hasMessages, viewportHeight, scrollToBottom]);
   useEffect(() => { if (!hasMessages || typeof ResizeObserver === "undefined") return; const main = mainRef.current; const list = listRef.current; if (!main || !list) return; const observer = new ResizeObserver((entries) => { for (const entry of entries) { if (entry.target === main) lastResizeAtRef.current = Date.now(); } if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); observer.observe(main); observer.observe(list); return () => { observer.disconnect(); }; }, [hasMessages, scrollToBottom]);
 
@@ -421,13 +424,14 @@ export default function ChatScreen() {
 
   const handlePickChoice = (messageId: string, total: number, index: number, option: string) => { if (isSending || isPreparing || voiceBusy) return; const before = picked && picked.messageId === messageId ? picked.answers : []; const answers: (string | null)[] = Array.from({ length: total }, (_, position) => before[position] ?? null); answers[index] = option; const complete = answers.filter((answer): answer is string => answer !== null); if (complete.length === total) { setPicked(null); void submit(joinAnswers(complete)); return; } setPicked({ messageId, answers }); };
   
-  const handleMic = () => { 
-    if (voice.state === "recording") { voice.stop(); return; } 
-    if (voice.state === "idle") { 
-      speech.stop(); 
-      baseDraftRef.current = draft; 
-      void voice.start(); 
-    } 
+  const handleMic = () => {
+    if (voice.state === "recording") { voice.stop(); return; }
+    if (voice.state === "idle") {
+      speech.stop();
+      baseDraftRef.current = draft;
+      setVoicePreview("");
+      void voice.start();
+    }
   };
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
@@ -536,7 +540,29 @@ export default function ChatScreen() {
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
-          <textarea ref={inputRef} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} rows={1} dir="auto" enterKeyHint="send" placeholder={placeholder} style={{ outline: "none", boxShadow: "none" }} className="block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle" />
+          <div className="relative">
+            {liveVoicePreview && (
+              <div aria-hidden="true" dir="auto" className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-sm leading-6">
+                <span className="text-text">{draft}</span>
+                {draft.trim() && <span className="text-text/45"> </span>}
+                <span className="text-text/45">{voicePreview}</span>
+              </div>
+            )}
+            <textarea
+              ref={inputRef}
+              value={displayedDraft}
+              readOnly={liveVoicePreview}
+              onChange={handleChange}
+              onKeyDown={handleKeyDown}
+              onKeyUp={handleKeyUp}
+              rows={1}
+              dir="auto"
+              enterKeyHint="send"
+              placeholder={placeholder}
+              style={{ outline: "none", boxShadow: "none" }}
+              className={`relative block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 placeholder:text-text-subtle ${liveVoicePreview ? "text-transparent caret-primary" : "text-text"}`}
+            />
+          </div>
 
           <div className="flex items-center justify-between pt-2" dir="ltr">
             <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event: ChangeEvent<HTMLInputElement>) => void handleFilesChosen(event)} />

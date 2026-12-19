@@ -25,5 +25,11 @@ jobs:
       - name: Show Node version
         run: node --version
 
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build frontend and type-check
+        run: npm run build
+
       - name: Run tests
         run: node --test "tests/**/*.test.ts"
