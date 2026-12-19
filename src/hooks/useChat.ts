@@ -17,6 +17,8 @@ export interface ChatMessage {
   readonly content: string;
   // Tiny previews of the photos the user attached to this message.
   readonly thumbs?: readonly string[];
+  // Original compressed image data for the current tab only; never saved to session storage.
+  readonly imageData?: readonly string[];
 }
 
 export interface ChatFailure {
@@ -199,7 +201,12 @@ function saveSession(
         v: SESSION_VERSION,
         userId,
         conversationId,
-        messages: list,
+        messages: list.map((message) => ({
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          ...(message.thumbs ? { thumbs: message.thumbs } : {}),
+        })),
         savedAt: Date.now(),
       });
 
@@ -333,7 +340,10 @@ export function useChat(): UseChatResult {
             role: "user",
             content: shownText,
             ...(photos.length > 0
-              ? { thumbs: photos.map((photo) => photo.thumb) }
+              ? {
+                  thumbs: photos.map((photo) => photo.thumb),
+                  imageData: photos.map((photo) => photo.dataUrl),
+                }
               : {}),
           },
         ]);
