@@ -47,7 +47,7 @@ interface LiveSpeechRecognition {
   continuous: boolean;
   interimResults: boolean;
   onresult: ((event: LiveSpeechEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { readonly error?: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
@@ -173,6 +173,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     try {
       const recognition = new Recognition();
+      let previewUnavailable = false;
       recognition.lang = languageMap[languageRef.current.toLowerCase().split("-")[0] ?? ""] ?? languageRef.current;
       recognition.continuous = true;
       recognition.interimResults = true;
@@ -186,11 +187,14 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         const preview = pieces.join(" ").trim();
         if (preview) onInterimTextRef.current?.(normalizeTranscript(preview, languageRef.current));
       };
-      recognition.onerror = () => {
+      recognition.onerror = (event) => {
         // Live preview is best-effort; the independent recorder remains active.
+        if (["not-allowed", "service-not-allowed", "language-not-supported"].includes(event.error ?? "")) {
+          previewUnavailable = true;
+        }
       };
       recognition.onend = () => {
-        if (session !== sessionRef.current || !isRecordingRef.current) return;
+        if (previewUnavailable || session !== sessionRef.current || !isRecordingRef.current) return;
         try { recognition.start(); } catch { /* The final recorder remains authoritative. */ }
       };
       liveRecognitionRef.current = recognition;
@@ -429,7 +433,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       if (recorder && recorder.state !== "inactive") recorder.stop();
       release(); pendingRef.current = null;
     };
-  }, [release]);
+  }, [release, stopLivePreview]);
 
   return { supported: isVoiceSupported(), state, error, seconds, canRetry, start, stop, cancel, retry, clearError };
 }
