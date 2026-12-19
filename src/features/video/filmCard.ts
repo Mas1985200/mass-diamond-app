@@ -89,7 +89,7 @@ export const FILM_CARD_TEXT: Readonly<
         ? `«${title}» روی دستگاه خودت ساخته می‌شود؛ بدون هزینه‌ی پردازش ابری. کیفیت به توان دستگاه بستگی دارد.`
         : "فیلم روی دستگاه خودت ساخته می‌شود؛ بدون هزینه‌ی پردازش ابری. کیفیت به توان دستگاه بستگی دارد.",
     open: "عکس‌ها را انتخاب کن و بساز",
-    onPhone: "روی گوشی تو",
+    onPhone: "روی دستگاه تو",
   },
   en: {
     heading: "A film from your photos",
@@ -98,6 +98,6 @@ export const FILM_CARD_TEXT: Readonly<
         ? `"${title}" is rendered on your device without cloud-generation charges. Quality depends on your hardware.`
         : "The film is rendered on your device without cloud-generation charges. Quality depends on your hardware.",
     open: "Choose photos and make it",
-    onPhone: "On your phone",
+    onPhone: "On your device",
   },
 };
