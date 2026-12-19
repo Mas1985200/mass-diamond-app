@@ -28,6 +28,12 @@ export type Selection =
     };
 
 // The engines that could make this request now, best first.
+// Paid engines are opt-in only. A configured billing key must never be enough
+// to make the default chat silently spend money.
+function isProviderAllowed(provider: VideoProvider, env: Env): boolean {
+  return provider.capabilities.free || env.VIDEO_ALLOW_PAID === "true";
+}
+
 export function usableProviders(
   providers: readonly VideoProvider[],
   request: VideoRequest,
@@ -36,6 +42,7 @@ export function usableProviders(
   return providers.filter(
     (provider) =>
       provider.isConfigured(env) &&
+      isProviderAllowed(provider, env) &&
       supportsRequest(provider.capabilities, request),
   );
 }
@@ -57,7 +64,7 @@ export function selectProviders(
 
   const chosen = providers.find((p) => p.capabilities.id === wanted);
   if (!chosen) return { ok: false, reason: "unknown_model" };
-  if (!chosen.isConfigured(env)) return { ok: false, reason: "not_available" };
+  if (!chosen.isConfigured(env) || !isProviderAllowed(chosen, env)) return { ok: false, reason: "not_available" };
   if (!supportsRequest(chosen.capabilities, request)) {
     return { ok: false, reason: "unsupported_request" };
   }
@@ -76,6 +83,6 @@ export function describeModels(
 ): ModelInfo[] {
   return providers.map((provider) => ({
     ...provider.capabilities,
-    available: provider.isConfigured(env),
+    available: provider.isConfigured(env) && isProviderAllowed(provider, env),
   }));
 }
