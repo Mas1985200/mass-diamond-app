@@ -302,8 +302,8 @@ function PlacesCard({ card }: { readonly card: PlacesCardData }) {
   );
 }
 
-function CardView({ card }: { readonly card: CardData }) {
-  switch (card.t) { case "clock": return <ClockCard card={card} />; case "places": return <PlacesCard card={card} />; case "photos": return <PhotosCard card={card} />; case "sources": return <SourcesCard card={card} />; case "video": return <VideoCard card={card} />; case "film": return <FilmCard card={card} />; }
+function CardView({ card, initialImages }: { readonly card: CardData; readonly initialImages?: readonly string[] }) {
+  switch (card.t) { case "clock": return <ClockCard card={card} />; case "places": return <PlacesCard card={card} />; case "photos": return <PhotosCard card={card} />; case "sources": return <SourcesCard card={card} />; case "video": return <VideoCard card={card} />; case "film": return <FilmCard card={card} initialImages={initialImages} />; }
 }
 
 interface LocationFix { readonly lat: number; readonly lon: number; readonly at: number; }
@@ -457,7 +457,7 @@ export default function ChatScreen() {
       <main ref={mainRef} onScroll={handleScroll} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onWheel={handleWheel} style={{ touchAction: NO_PAGE_ZOOM }} className="z-10 flex-1 overflow-y-auto px-6">
         {hasMessages ? (
           <ul ref={listRef} dir="ltr" className="mx-auto flex w-full max-w-2xl flex-col gap-5 py-6">
-            {messages.map((message) => {
+            {messages.map((message, messageIndex) => {
               if (message.role === "user") {
                 return (
                   <li key={message.id} className="flex justify-end">
@@ -479,6 +479,10 @@ export default function ChatScreen() {
               let groupIndex = 0;
 
               const parts = splitAssistantContent(message.content);
+              const precedingImageMessage = [...messages.slice(0, messageIndex)].reverse().find(
+                (candidate) => candidate.role === "user" && (candidate.imageData?.length ?? 0) > 0,
+              );
+              const initialImages = precedingImageMessage?.imageData;
               const textOnly = parts.filter((p): p is { kind: "text"; text: string } => p.kind === "text").map(p => p.text).join(" ");
               const speechLang = getSpeechLang(message.content);
 
@@ -486,7 +490,7 @@ export default function ChatScreen() {
                 <li key={message.id} className="w-full">
                   <div className="md-prose w-full px-1 text-[15px] text-text">
                     {parts.map((part, index) => {
-                      if (part.kind === "card") return <CardView key={`card-${index}`} card={part.card} />;
+                      if (part.kind === "card") return <CardView key={`card-${index}`} card={part.card} initialImages={initialImages} />;
                       return splitChoices(part.text).map((piece, pieceIndex) => {
                         if (piece.kind === "text") return <MarkdownText key={`text-${index}-${pieceIndex}`} text={piece.text} />;
                         const mine = groupIndex;
