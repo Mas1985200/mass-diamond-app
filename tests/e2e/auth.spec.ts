@@ -34,7 +34,7 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
 
   const authSection = page.locator("main section").filter({ has: page.getByLabel("آدرس ایمیل") });
   const mobileHeader = authSection.locator(":scope > div").first();
-  const logo = mobileHeader.locator("svg").first();
+  const logo = mobileHeader.locator("img").first();
   const persianToggle = mobileHeader.getByRole("button", { name: "فارسی", exact: true });
   const englishToggle = mobileHeader.getByRole("button", { name: "EN", exact: true });
   const email = page.getByLabel("آدرس ایمیل");
@@ -65,7 +65,7 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
       document: { clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
       bodyScrollWidth: document.body.scrollWidth,
       main: main ? { clientHeight: main.clientHeight, scrollHeight: main.scrollHeight, overflowY: getComputedStyle(main).overflowY } : null,
-      logo: rect(mobileHeader?.querySelector("svg")),
+      logo: rect(mobileHeader?.querySelector("img")),
       header: rect(mobileHeader),
       languageToggle: rect(mobileHeader?.querySelector("button[aria-pressed]")?.parentElement),
       authCard: rect(authCard),
