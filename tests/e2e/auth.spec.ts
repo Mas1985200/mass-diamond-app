@@ -165,7 +165,7 @@ test("password visibility, forgot-password navigation, and return-to-login work 
   await expect(page.getByLabel("آدرس ایمیل")).toBeVisible();
   await expect(page.getByLabel("رمز عبور", { exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "بازگشت به ورود" }).click();
+  await page.getByRole("button", { name: "بازگشت به صفحه ورود" }).click();
   await expect(page.getByRole("heading", { name: "مس دایموند" })).toBeVisible();
   await expect(page.getByRole("button", { name: "ادامه با حساب گوگل" })).toBeVisible();
 });
