@@ -29,15 +29,74 @@ test("switches from sign-in to sign-up and validates mismatched passwords locall
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
-test("does not overflow horizontally on a mobile viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("renders the auth header and form cleanly at 375x667 without horizontal or vertical clipping", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
 
-  const dimensions = await page.evaluate(() => ({
-    viewport: document.documentElement.clientWidth,
-    content: document.documentElement.scrollWidth,
-  }));
+  const authSection = page.locator("main section").filter({ has: page.getByLabel("آدرس ایمیل") });
+  const mobileHeader = authSection.locator(":scope > div").first();
+  const logo = mobileHeader.locator("svg").first();
+  const persianToggle = mobileHeader.getByRole("button", { name: "فارسی", exact: true });
+  const englishToggle = mobileHeader.getByRole("button", { name: "EN", exact: true });
+  const authCard = authSection.locator(":scope > div").nth(1);
+  const email = page.getByLabel("آدرس ایمیل");
+  const password = page.getByLabel("رمز عبور", { exact: true });
+  const submit = page.getByRole("button", { name: "ورود", exact: true });
 
-  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+  await expect(logo).toBeVisible();
+  await expect(persianToggle).toBeVisible();
+  await expect(englishToggle).toBeVisible();
+  await expect(email).toBeVisible();
+  await expect(password).toBeVisible();
+  await expect(submit).toBeVisible();
+
+  const metrics = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const form = document.querySelector("main form");
+    const submitButton = form?.querySelector('button[type="submit"]');
+    const rect = (element: Element | null) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height, right: box.right, bottom: box.bottom };
+    };
+    return {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      document: { clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
+      bodyScrollWidth: document.body.scrollWidth,
+      main: main ? { clientHeight: main.clientHeight, scrollHeight: main.scrollHeight, overflowY: getComputedStyle(main).overflowY } : null,
+      logo: rect(document.querySelector("main section svg")),
+      header: rect(document.querySelector("main section > div")),
+      languageToggle: rect(document.querySelector("main section > div button[aria-pressed]")?.parentElement ?? null),
+      authCard: rect(document.querySelector("main section > div:nth-child(2)")),
+      email: rect(document.querySelector("#auth-email")),
+      password: rect(document.querySelector("#auth-password")),
+      submit: rect(submitButton),
+    };
+  });
+
+  console.log("MOBILE_AUTH_375X667_METRICS", JSON.stringify(metrics));
+  await page.screenshot({ path: "test-results/mobile-auth-375x667.png", fullPage: true });
+
+  expect(metrics.viewport).toEqual({ width: 375, height: 667 });
+  expect(metrics.document.scrollWidth).toBeLessThanOrEqual(375);
+  expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(375);
+
+  for (const [name, box] of Object.entries({
+    logo: metrics.logo,
+    header: metrics.header,
+    languageToggle: metrics.languageToggle,
+    authCard: metrics.authCard,
+    email: metrics.email,
+    password: metrics.password,
+    submit: metrics.submit,
+  })) {
+    expect(box, `${name} should have a measurable bounding box`).not.toBeNull();
+    expect(box!.x, `${name} should not be clipped on the left`).toBeGreaterThanOrEqual(0);
+    expect(box!.right, `${name} should not overflow the right edge`).toBeLessThanOrEqual(375);
+  }
+
+  expect(metrics.main).not.toBeNull();
+  expect(metrics.main!.scrollHeight, "main content should not be vertically clipped by its own container").toBeLessThanOrEqual(metrics.main!.clientHeight + 1);
+  expect(metrics.document.scrollHeight, "the document should extend far enough to contain the submit button").toBeGreaterThanOrEqual(metrics.submit!.bottom);
 });
 
 test("language switch updates the document direction and visible labels", async ({ page }) => {
