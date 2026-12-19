@@ -26,7 +26,8 @@ function AppGate() {
 
     const finish = (next: Session | null) => {
       if (!isMounted) return;
-      setSession(next);
+      // Do not let a late getSession() null result overwrite a newer auth event.
+      if (next) setSession(next);
       setIsLoadingSession(false);
     };
 
