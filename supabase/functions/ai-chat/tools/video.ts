@@ -15,7 +15,7 @@ export const CREATE_VIDEO_TOOL: ToolDefinition = {
   function: {
     name: "create_video",
     description:
-      "Starts making a real AI video. Use it when the user's idea for a video is clear enough to make, or when they ask to change, redo or vary the video you made before (write the whole new prompt, changing only what they asked). If the idea is too vague to make a good video (no subject at all), do NOT call it: ask ONE short question in the user's language instead. The app shows a progress card and then the video under your answer; write at most two short sentences after the call and never claim the video is finished.",
+      "Starts making a real generative AI video. Use it when the user's idea for a video is clear enough to make, or when they ask to change, redo or vary the video you made before (write the whole new prompt, changing only what they asked). If the user attached photos in this chat turn, the app automatically supplies those images to the video engine as the starting frame(s); describe motion that follows the attached image and do not ask them to upload it again. Without attached photos, the request is text-to-video and may be unavailable when no free engine supports it. If the idea is too vague to make a good video (no subject at all), do NOT call it: ask ONE short question in the user's language instead. The app shows a progress card and then the video under your answer; write at most two short sentences after the call and never claim the video is finished.",
     parameters: {
       type: "object",
       properties: {
