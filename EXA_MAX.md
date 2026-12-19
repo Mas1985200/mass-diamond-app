@@ -86,3 +86,13 @@ This charter is a standing engineering constraint for Mass Diamond and must be c
 - Distinguish local photo motion/parallax from generative image-to-video: local canvas effects do not create new character actions, facial animation, or new scenes. Never promise those capabilities unless a real generative model is actually invoked.
 - Inspect Android and desktop browser capabilities independently. Use WebGPU only after feature detection and retain a CPU/Canvas fallback; do not assume the browser exposes all device RAM, storage, or GPU memory.
 - Never add a new paid provider, external key, or billable cloud inference path without explicit user approval. Cloudflare AI image generation used as the first frame for text-to-video also requires the explicit server opt-in `VIDEO_ALLOW_CLOUDFLARE_IMAGE=true`; credentials being present are not consent to spend.
+
+
+## 10. Chat-first local film workflow
+
+- A film card expands its editor inline in the current AI Chat; do not portal it into a separate full-screen page or add a new home-screen destination.
+- When a user attaches photos in chat and asks for a local photo film, retain the compressed original image data in live tab memory only, pass it to the inline editor, and do not persist those large image payloads in session storage.
+- The local editor may apply photo motion/parallax, transitions, captions and recording on-device. It is not generative image-to-video and must not claim to animate faces/bodies, redraw a photo as anime, or invent scenes.
+- Use WebGPU for local depth inference only after adapter detection; if unavailable or initialization fails, fall back to WASM/CPU. Device memory/CPU values exposed by browsers are coarse hints, never full RAM/GPU access.
+- Select a conservative local render preset from available device hints. Never imply that device detection guarantees a specific render speed or output quality.
+- For genuine generative video, use only a verified configured provider and its actual quota. Paid provider selection stays disabled unless the explicit server opt-in is enabled; never enable billable Cloudflare image generation by default.
