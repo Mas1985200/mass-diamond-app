@@ -29,7 +29,7 @@ export interface VoiceInput {
 
 const MAX_RECORD_SECONDS = 300;
 const MIN_AUDIO_BYTES = 800;
-const AUDIO_BITS_PER_SECOND = 128_000; // Increased to 128kbps for maximum clarity (Claude-level)
+const AUDIO_BITS_PER_SECOND = 48_000; // Keeps the server fallback under the 2 MB upload limit.
 const MAX_CONTEXT_SEND_CHARS = 1000;
 const ATTEMPT_TIMEOUT_MS = 30_000;
 
@@ -201,7 +201,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     void transcribe(session, blob, newRequestId());
   }, [release, transcribe]);
 
-  const startMediaRecorder = useCallback(async (): Promise<void> => {
+  const startMediaRecorder = useCallback(async (session: number): Promise<void> => {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -213,10 +213,15 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         },
       });
     } catch (failure) {
-      busyRef.current = false; setError(micErrorCode(failure)); return;
+      if (session !== sessionRef.current) return;
+      isRecordingRef.current = false;
+      busyRef.current = false;
+      setState("idle");
+      setError(micErrorCode(failure));
+      return;
     }
 
-    if (!isRecordingRef.current) { stream.getTracks().forEach(t => t.stop()); return; }
+    if (!isRecordingRef.current || session !== sessionRef.current) { stream.getTracks().forEach(t => t.stop()); return; }
 
     const mime = pickMimeType();
     let recorder: MediaRecorder;
@@ -228,10 +233,11 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     streamRef.current = stream; recorderRef.current = recorder; chunksRef.current = [];
     recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-    recorder.onstop = () => { finish(sessionRef.current, recorder.mimeType || mime); };
+    recorder.onstop = () => { finish(session, recorder.mimeType || mime); };
     recorder.onerror = () => {
+      if (session !== sessionRef.current) return;
       release();
-      if (isRecordingRef.current) { chunksRef.current = []; recorderRef.current = null; busyRef.current = false; setState("idle"); setSeconds(0); setError("failed"); }
+      if (isRecordingRef.current) { chunksRef.current = []; recorderRef.current = null; isRecordingRef.current = false; busyRef.current = false; setState("idle"); setSeconds(0); setError("failed"); }
     };
 
     try { recorder.start(); } catch { release(); recorderRef.current = null; busyRef.current = false; setError("failed"); return; }
@@ -256,8 +262,9 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       try {
         const recognition = new SpeechRecognition();
         // Map full language codes for maximum accuracy in Web Speech API
-        const langMap: Record<string, string> = { fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN", ar: "ar-SA", tr: "tr-TR", fr: "fr-FR", de: "de-DE", es: "es-ES", ru: "ru-RU" };
-        recognition.lang = langMap[languageRef.current] || languageRef.current || "en-US";
+        const langMap: Record<string, string> = { fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN", ar: "ar-SA", tr: "tr-TR", fr: "fr-FR", de: "de-DE", es: "es-ES", ru: "ru-RU", nl: "nl-NL", ja: "ja-JP" };
+        const languageKey = languageRef.current.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+        recognition.lang = langMap[languageKey] || languageRef.current || "en-US";
         recognition.interimResults = true;
         recognition.continuous = true;
         recognitionRef.current = recognition;
@@ -275,22 +282,42 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         };
 
         recognition.onerror = (event: any) => {
-          if (event.error === "network" || event.error === "service-not-allowed" || event.error === "not-allowed" || event.error === "aborted") {
+          if (session !== sessionRef.current || !isRecordingRef.current) return;
+          if (["network", "service-not-allowed", "not-allowed", "aborted", "language-not-supported"].includes(event.error)) {
             webSpeechFailed = true;
             try { recognition.abort(); } catch {}
             recognitionRef.current = null;
-            if (isRecordingRef.current) void startMediaRecorder();
+            if (onInterimTextRef.current) onInterimTextRef.current("");
+            if (isRecordingRef.current) void startMediaRecorder(session);
           } else {
-            setError(micErrorCode(event)); setState("idle"); busyRef.current = false; isRecordingRef.current = false;
+            recognitionRef.current = null;
+            isRecordingRef.current = false;
+            busyRef.current = false;
+            setState("idle");
+            setSeconds(0);
+            setError(event.error === "audio-capture" ? "no_microphone" : "failed");
+            if (onInterimTextRef.current) onInterimTextRef.current("");
           }
         };
 
         recognition.onend = () => {
-          if (webSpeechFailed) return;
-          if (isRecordingRef.current) { try { recognition.start(); } catch {} } 
-          else {
-            setState("idle"); busyRef.current = false;
+          if (session !== sessionRef.current || webSpeechFailed) return;
+          if (isRecordingRef.current) {
+            try { recognition.start(); }
+            catch {
+              webSpeechFailed = true;
+              recognitionRef.current = null;
+              if (onInterimTextRef.current) onInterimTextRef.current("");
+              void startMediaRecorder(session);
+            }
+          } else {
+            recognitionRef.current = null;
+            if (tickRef.current !== null) { window.clearInterval(tickRef.current); tickRef.current = null; }
+            setState("idle");
+            setSeconds(0);
+            busyRef.current = false;
             if (finalTranscript.trim() && onTextRef.current) onTextRef.current(normalizeTranscript(finalTranscript.trim(), languageRef.current), finalTranscript.trim());
+            else setError("no_speech");
             if (onInterimTextRef.current) onInterimTextRef.current("");
           }
         };
@@ -304,7 +331,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       }
     }
 
-    await startMediaRecorder();
+    await startMediaRecorder(session);
   }, [keepPending, startMediaRecorder]);
 
   const stop = useCallback((): void => {
