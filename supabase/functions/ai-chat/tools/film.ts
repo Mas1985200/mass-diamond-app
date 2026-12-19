@@ -117,7 +117,7 @@ export function runMakeFilm(
     data: {
       status: "ready",
       photo_seconds: plan.photoSeconds,
-      hint: "The app now shows a card with a button that opens the film studio on the person's own phone; they choose their photos there and the film is made on their phone, free. This local photo-motion editor does not generate new anime characters or cinematic scenes. Do not promise generative image-to-video unless a real generative provider is actually used. Write one or two short sentences in the user's language: what the film will be, and that the editor below opens inside this chat. Never say the film is finished.",
+      hint: "The app shows a compact card whose editor expands inside the current chat. It reuses photos attached to the latest image message; if none are attached, the person can add photos in the editor. The film is rendered locally without cloud video-generation charges, and quality depends on device capability. This is a slideshow/photo-motion editor, not generative image-to-video: it does not animate a person's body or face, redraw a photo as anime, or invent new scenes. Use create_video for genuine generative video when an eligible engine is available. Write one or two short sentences in the user's language. Never say the film is finished.",
     },
     cards: [
       {
