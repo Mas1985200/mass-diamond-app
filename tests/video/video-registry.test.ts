@@ -38,7 +38,7 @@ const fake = (
 
 const paid = fake({ id: "paid", label: "Paid", maxDurationSeconds: 10, costMicroUsdPerSecond: 20000 }, "PAID_KEY");
 const free = fake({ id: "free", label: "Free", free: true }, "FREE_KEY");
-const imageOnly = fake({ id: "img", label: "Img", kinds: ["image_to_video"] }, "IMG_KEY");
+const imageOnly = fake({ id: "img", label: "Img", kinds: ["image_to_video"], free: true }, "IMG_KEY");
 const all = [paid, free, imageOnly];
 
 const request = (over: Partial<VideoRequest> = {}): VideoRequest => ({
@@ -54,16 +54,18 @@ const request = (over: Partial<VideoRequest> = {}): VideoRequest => ({
 
 const ids = (list: readonly VideoProvider[]) => list.map((p) => p.capabilities.id);
 
-test("auto uses every connected engine that can make the request, best first", () => {
+test("auto never selects a paid engine unless paid use is explicitly enabled", () => {
   const env = { PAID_KEY: "1", FREE_KEY: "1", IMG_KEY: "1" };
-  assert.deepEqual(ids(usableProviders(all, request(), env)), ["paid", "free"]);
-  assert.deepEqual(ids(usableProviders(all, request({ kind: "image_to_video", imageUrls: ["u"] }), env)), ["paid", "free", "img"]);
+  assert.deepEqual(ids(usableProviders(all, request(), env)), ["free"]);
+  assert.deepEqual(ids(usableProviders(all, request({ kind: "image_to_video", imageUrls: ["u"] }), env)), ["free", "img"]);
+  assert.deepEqual(ids(usableProviders(all, request(), { ...env, VIDEO_ALLOW_PAID: "true" })), ["paid", "free"]);
 });
 
 test("auto skips engines without a key and engines that cannot do the length", () => {
   assert.deepEqual(ids(usableProviders(all, request(), { FREE_KEY: "1" })), ["free"]);
   const env = { PAID_KEY: "1", FREE_KEY: "1" };
-  assert.deepEqual(ids(usableProviders(all, request({ durationSeconds: 8 }), env)), ["paid"]);
+  assert.deepEqual(ids(usableProviders(all, request({ durationSeconds: 8 }), env)), []);
+  assert.deepEqual(ids(usableProviders(all, request({ durationSeconds: 8 }), { ...env, VIDEO_ALLOW_PAID: "true" })), ["paid"]);
 });
 
 test("auto with nothing usable says so; blank and missing model mean auto", () => {
@@ -80,13 +82,16 @@ test("a picked model is used alone and never replaced silently", () => {
   const env = { PAID_KEY: "1", FREE_KEY: "1" };
   const picked = selectProviders(all, request(), env, "free");
   assert.deepEqual(picked.ok && ids(picked.providers), ["free"]);
-  assert.deepEqual(selectProviders(all, request(), { FREE_KEY: "1" }, "paid"), { ok: false, reason: "not_available" });
+  assert.deepEqual(selectProviders(all, request(), env, "paid"), { ok: false, reason: "not_available" });
+  assert.deepEqual(selectProviders(all, request(), { ...env, VIDEO_ALLOW_PAID: "true" }, "paid").ok, true);
   assert.deepEqual(selectProviders(all, request({ durationSeconds: 8 }), env, "free"), { ok: false, reason: "unsupported_request" });
   assert.deepEqual(selectProviders(all, request(), env, "nope"), { ok: false, reason: "unknown_model" });
 });
 
-test("the model list tells which engines are connected", () => {
-  const list = describeModels(all, { FREE_KEY: "1" });
+test("the model list hides paid engines unless paid use is explicitly enabled", () => {
+  const list = describeModels(all, { PAID_KEY: "1", FREE_KEY: "1" });
   assert.deepEqual(list.map((m) => [m.id, m.available]), [["paid", false], ["free", true], ["img", false]]);
   assert.equal(list[1].free, true);
+  const optedIn = describeModels(all, { PAID_KEY: "1", VIDEO_ALLOW_PAID: "true" });
+  assert.equal(optedIn[0].available, true);
 });
