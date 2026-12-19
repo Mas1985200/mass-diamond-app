@@ -326,6 +326,7 @@ export function createWanSpaceProvider(
 ): VideoProvider {
   const config = readWanConfig(env);
   const imageConfig = readImageConfig(env);
+  const allowTextToVideo = env.VIDEO_ALLOW_CLOUDFLARE_IMAGE === "true" && imageConfig !== null;
 
   const callUrl = (): string =>
     `${config!.spaceUrl}/gradio_api/call/${config!.apiName}`;
@@ -333,7 +334,7 @@ export function createWanSpaceProvider(
   return {
     // Text to video needs the picture maker; without it only the person's own
     // pictures can be animated.
-    capabilities: capabilitiesFor(imageConfig !== null),
+    capabilities: capabilitiesFor(allowTextToVideo),
 
     isConfigured(e) {
       return readWanConfig(e) !== null;
@@ -353,7 +354,7 @@ export function createWanSpaceProvider(
         }
         picture = await loadPicture(link, fetchImpl, signal);
       } else if (request.kind === "text_to_video") {
-        if (!imageConfig) {
+        if (!allowTextToVideo || !imageConfig) {
           throw new ProviderError(
             "not_configured",
             "CF_ACCOUNT_ID and CF_AI_TOKEN are not set",
