@@ -2,8 +2,8 @@
 // The shapes of the on-device video studio: a project is a list of scenes (a
 // picture, how long it stays, how the camera moves, how it changes to the next
 // one, an optional caption and narration) and the sound (music, narration). The
-// studio makes the video on the person's own phone, so it costs nothing and has
-// no limit on how many people use it at the same time.
+// studio renders locally on the current device, avoiding cloud video-generation
+// charges. Render quality, duration and reliability still depend on device limits.
 //
 // Pure types and numbers: no browser code, nothing to install, so every rule
 // built on them is tested.
