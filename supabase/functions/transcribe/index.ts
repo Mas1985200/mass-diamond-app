@@ -52,7 +52,7 @@ function preprocessPersian(text: string, lang: string): string {
 // FEW-SHOT PROMPT: Teaching the AI exactly how to fix Persian STT errors
 const FIX_INSTRUCTION = [
   "You are an expert native Persian (Farsi) editor and speech-to-text corrector. The text inside <transcript> is a raw, messy transcription of a person speaking colloquially to an AI assistant.",
-  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually meant, fixing both spelling and acoustic misrecognitions.",
+  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually said, fixing clear spelling and acoustic misrecognitions.",
   "",
   "EXAMPLES OF FIXES YOU MUST MAKE:",
   "- 'دقیقه' in the context of 'دقت' -> 'دقتت' (e.g., 'تو چرا دقیقه پایینه' -> 'تو چرا دقتت پایینه')",
@@ -63,10 +63,13 @@ const FIX_INSTRUCTION = [
   "- Add proper half-spaces (نیم‌فاصله) to all prefixes and suffixes (e.g., 'میخوام' -> 'می‌خوام', 'کتابها' -> 'کتاب‌ها').",
   "",
   "CRITICAL RULES:",
-  "1. Fix ALL phonetic misrecognitions based on the context of the sentence.",
-  "2. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
-  "3. Add natural punctuation (، and .).",
-  "4. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
+  "1. Use the supplied conversation context only to disambiguate words that sound alike; never copy words from context unless they are clearly spoken in the recording.",
+  "2. Pay special attention to colloquial Persian verb endings and short final sounds (for example بدی / بدیم), but do not guess when the audio evidence is ambiguous.",
+  "3. Preserve the speaker’s exact intent, wording, and informal tone. Do not paraphrase, summarize, or make the sentence more formal.",
+  "4. If a correction is uncertain, keep the raw transcription rather than inventing a more plausible sentence.",
+  "5. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
+  "6. Add natural punctuation (، and .).",
+  "7. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
   "",
   "Output ONLY the corrected text, nothing else.",
 ].join("\n");
@@ -211,11 +214,11 @@ function fixModels(): string[] {
 
 type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly kind: "failed" };
 
-async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
+async function askFixModel(model: string, raw: string, context: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
     model, temperature: 0.1, // Slight temperature to allow creative fixing of grammar, but not too much
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
-    messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `<transcript>${raw}</transcript>` }],
+    messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `<context>${context || "No additional context."}</context>\n<transcript>${raw}</transcript>` }],
   };
 
   const controller = new AbortController();
@@ -236,7 +239,7 @@ async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs
   } catch { return { kind: "failed" }; } finally { clearTimeout(timer); }
 }
 
-async function repairTranscript(raw: string, apiKey: string): Promise<Repaired> {
+async function repairTranscript(raw: string, apiKey: string, context: string): Promise<Repaired> {
   const models = fixModels();
   if (models.length === 0 || raw.length < FIX_MIN_CHARS || raw.length > FIX_MAX_CHARS) return unchanged(raw, "none");
 
@@ -248,7 +251,7 @@ async function repairTranscript(raw: string, apiKey: string): Promise<Repaired> 
     if (left < FIX_MIN_ATTEMPT_MS) break;
 
     lastModel = model;
-    const answer = await askFixModel(model, raw, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
+    const answer = await askFixModel(model, raw, context, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
     if (answer.kind === "failed") continue;
 
     return { text: answer.text, fixed: answer.text !== raw, model };
@@ -274,7 +277,7 @@ function readClientRequestId(value: FormDataEntryValue | null): string {
 const limiter = createRateLimiter(readLimit(), RATE_WINDOW_MS);
 const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (snapshot) => snapshot.status === 200);
 
-async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string): Promise<Snapshot> {
+async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
   const forcedLang = expected;
   const prompt = forcedLang === "fa" ? "این یک پیام صوتی فارسی است." : "This is a voice message.";
@@ -285,7 +288,7 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, forcedLang);
 
-  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey) : unchanged(heardText, "none");
+  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey, context) : unchanged(heardText, "none");
 
   return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, requestId }));
 }
@@ -317,12 +320,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const expected = typeof rawLanguage === "string" && LANGUAGE_PATTERN.test(rawLanguage.trim().toLowerCase()) ? rawLanguage.trim().toLowerCase() : "";
     if (!expected) return fail(requestId, 400, "BAD_REQUEST", "A valid transcription language is required.", false);
 
+    const rawContext = form.get("context");
+    const context = typeof rawContext === "string" ? rawContext.trim().slice(-1000) : "";
+
     const clientRequestId = readClientRequestId(form.get("request_id"));
 
     const work = async (): Promise<Snapshot> => {
       const decision = limiter.check(userId);
       if (!decision.allowed) return await snapshotOf(fail(requestId, 429, "RATE_LIMITED", "Too many voice requests. Try again shortly.", true, { "Retry-After": String(decision.retryAfterSeconds) }));
-      return await transcribeRecording(requestId, apiKey, audio, name, expected);
+      return await transcribeRecording(requestId, apiKey, audio, name, expected, context);
     };
 
     const snapshot = clientRequestId ? await replay.run(`${userId}:${clientRequestId}`, work) : await work();
