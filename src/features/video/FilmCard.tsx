@@ -1,10 +1,8 @@
 // src/features/video/FilmCard.tsx
 // The card under an answer when the person wants a film made from their own
-// photos: one short line and one button. The button opens the on-device film
-// studio with the plan the director agreed (title, shape, time of each photo).
-// The studio is loaded only when the button is pressed, and drawn on the page
-// itself so the glass of the chat cannot shrink it. All rules live in
-// filmCard.ts and the studio files; this file only draws them.
+// photos: one short line and a button. The editor expands inline in the current
+// conversation and reuses photos attached to the preceding user message. The
+// studio is loaded only when opened; all rendering stays on the device.
 
 import { lazy, Suspense, useState } from "react";
 
