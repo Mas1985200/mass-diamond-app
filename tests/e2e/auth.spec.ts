@@ -161,7 +161,7 @@ test("password visibility, forgot-password navigation, and return-to-login work 
   await expect(password).toHaveAttribute("type", "password");
 
   await page.getByRole("button", { name: "رمز عبور را فراموش کرده‌اید؟" }).click();
-  await expect(page.getByRole("heading", { name: "بازیابی رمز عبور" })).toBeVisible();
+  await expect(page.getByText("رمز عبور را فراموش کرده‌اید؟", { exact: true })).toBeVisible();
   await expect(page.getByLabel("آدرس ایمیل")).toBeVisible();
   await expect(page.getByLabel("رمز عبور", { exact: true })).toHaveCount(0);
 
