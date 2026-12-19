@@ -96,3 +96,12 @@ This charter is a standing engineering constraint for Mass Diamond and must be c
 - Use WebGPU for local depth inference only after adapter detection; if unavailable or initialization fails, fall back to WASM/CPU. Device memory/CPU values exposed by browsers are coarse hints, never full RAM/GPU access.
 - Select a conservative local render preset from available device hints. Never imply that device detection guarantees a specific render speed or output quality.
 - For genuine generative video, use only a verified configured provider and its actual quota. Paid provider selection stays disabled unless the explicit server opt-in is enabled; never enable billable Cloudflare image generation by default.
+
+
+## 11. Generative image-to-video from chat attachments
+
+- The create_video tool receives the images attached to the same AI Chat turn automatically; users must not be asked to upload the same photo again.
+- Upload source photos to the private `videos` bucket only after the model actually invokes create_video, under the authenticated user's own folder. Never upload images for ordinary photo analysis or local make_film.
+- The video-engine receives only owner-scoped storage paths. Source files are removed after the job succeeds, fails terminally, or is canceled; retain them while a job can still retry.
+- Image-to-video may use the already-configured free Wan Space provider when its existing HF token is present and quota is available. If unavailable, say so; never silently switch to a paid provider.
+- Text-to-video remains unavailable unless a free engine is configured. Cloudflare first-frame generation and all paid engines remain opt-in only.
