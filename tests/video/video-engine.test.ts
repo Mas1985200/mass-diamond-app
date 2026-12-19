@@ -142,12 +142,14 @@ function makeProvider(id: string, script: Script = {}, over: Partial<ProviderCap
 function setup(providers: VideoProvider[], over: { download?: EngineDeps["download"] } = {}) {
   let nowMs = T0;
   const uploads: Array<{ path: string; size: number; type: string }> = [];
+  const removals: string[][] = [];
   const store = new FakeStore(() => nowMs);
   const deps: EngineDeps = {
     store,
     files: {
       async upload(path, bytes, type) { uploads.push({ path, size: bytes.length, type }); },
       async signedUrl(path) { return `https://signed/${path}`; },
+      async remove(paths) { removals.push([...paths]); },
     },
     download: over.download ?? (async () => ({ bytes: new Uint8Array(1000), contentType: "video/mp4" })),
     providers,
@@ -156,7 +158,7 @@ function setup(providers: VideoProvider[], over: { download?: EngineDeps["downlo
     env: { VIDEO_ALLOW_PAID: "true" },
     now: () => nowMs,
   };
-  return { deps, store, uploads, advance: (ms: number) => { nowMs += ms; } };
+  return { deps, store, uploads, removals, advance: (ms: number) => { nowMs += ms; } };
 }
 
 const ok = (result: Awaited<ReturnType<typeof submitVideo>>) => { assert.ok(result.ok); return result; };
@@ -393,4 +395,29 @@ test("cancelling pays back only a job that never reached an engine", async () =>
   const stopped = (await cancelVideo(s2.deps, USER, running.id))!;
   assert.equal(stopped.status, "canceled");
   assert.deepEqual(s2.store.refunds, []);
+});
+
+
+test("source photos are removed from private storage after a successful image-to-video job", async () => {
+  const source = `${USER}/source/photo.jpg`;
+  const { provider } = makeProvider("a", { poll: [{ state: "succeeded", videoUrl: "https://e/v.mp4" }] });
+  const { deps, removals } = setup([provider]);
+  const { job } = ok(await submitVideo(deps, USER, input({
+    kind: "image_to_video",
+    image_paths: [source],
+  })));
+  await advanceVideo(deps, USER, job.id);
+  assert.deepEqual(removals, [[source]]);
+});
+
+test("source photos are removed when a job is canceled", async () => {
+  const source = `${USER}/source/photo.jpg`;
+  const { provider } = makeProvider("a");
+  const { deps, removals } = setup([provider]);
+  const { job } = ok(await submitVideo(deps, USER, input({
+    kind: "image_to_video",
+    image_paths: [source],
+  })));
+  await cancelVideo(deps, USER, job.id);
+  assert.deepEqual(removals, [[source]]);
 });
