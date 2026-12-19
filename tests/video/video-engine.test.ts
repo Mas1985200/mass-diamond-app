@@ -151,7 +151,9 @@ function setup(providers: VideoProvider[], over: { download?: EngineDeps["downlo
     },
     download: over.download ?? (async () => ({ bytes: new Uint8Array(1000), contentType: "video/mp4" })),
     providers,
-    env: {},
+    // These engine-lifecycle tests deliberately exercise paid mock providers.
+    // Production selection still requires the explicit VIDEO_ALLOW_PAID opt-in.
+    env: { VIDEO_ALLOW_PAID: "true" },
     now: () => nowMs,
   };
   return { deps, store, uploads, advance: (ms: number) => { nowMs += ms; } };
