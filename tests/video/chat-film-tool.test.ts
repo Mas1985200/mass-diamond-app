@@ -88,7 +88,9 @@ test("runMakeFilm shows one film card with the plan and tells the model what to 
   assert.equal(data.status, "ready");
   assert.equal(data.photo_seconds, 6);
   assert.match(data.hint, /Never say the film is finished/);
-  assert.match(data.hint, /do not promise one/);
+  assert.match(data.hint, /expands inside the current chat/);
+  assert.match(data.hint, /does not animate a person's body or face/);
+  assert.match(data.hint, /Never say the film is finished/);
 });
 
 test("runMakeFilm with nothing still gives a working card", () => {
