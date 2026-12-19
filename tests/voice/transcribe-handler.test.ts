@@ -33,6 +33,7 @@ globals.Deno = {
 // The speech service: how it answers, and how many times it was asked.
 let speechMode: "ok" | "down" = "ok";
 let speechCalls = 0;
+let lastSpeechPrompt = "";
 
 const realFetch = globalThis.fetch;
 const realLog = console.log;
@@ -53,6 +54,8 @@ globalThis.fetch = (async (
 
   if (url.includes("/audio/transcriptions")) {
     speechCalls += 1;
+    const form = init?.body as FormData | undefined;
+    lastSpeechPrompt = String(form?.get("prompt") ?? "");
 
     if (speechMode === "down") {
       return new Response("unavailable", { status: 500 });
@@ -91,6 +94,7 @@ interface Sent {
   readonly requestId?: string;
   readonly bytes?: number;
   readonly language?: string | null;
+  readonly context?: string;
 }
 
 async function send(options: Sent): Promise<{
@@ -109,6 +113,7 @@ async function send(options: Sent): Promise<{
     }),
   );
   if (options.language !== null) form.append("language", options.language ?? "fa");
+  if (options.context) form.append("context", options.context);
 
   if (options.requestId) {
     form.append("request_id", options.requestId);
@@ -163,6 +168,18 @@ test("a recording becomes text", async () => {
   assert.equal(answer.status, 200);
   assert.equal(answer.body.success, true);
   assert.equal(answer.body.text, "سلام دنیا");
+});
+
+test("conversation context is passed to the Persian transcription prompt", async () => {
+  const answer = await send({
+    user: "user-context",
+    context: "دربارهٔ پروژه ماس دایموند و نام Mass Diamond صحبت می‌کنیم.",
+  });
+
+  assert.equal(answer.status, 200);
+  assert.match(lastSpeechPrompt, /ماس دایموند/);
+  assert.match(lastSpeechPrompt, /Mass Diamond/);
+  assert.match(lastSpeechPrompt, /آن را به متن اضافه نکن/);
 });
 
 test("a recording over the size limit is refused before any work", async () => {
