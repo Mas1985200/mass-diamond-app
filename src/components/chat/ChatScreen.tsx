@@ -337,7 +337,7 @@ export default function ChatScreen() {
     language: lang,
     onText: (text: string): void => {
       const base = baseDraftRef.current;
-      setDraft(base.trim() ? `${base.trimEnd()} ${"function () { [native code] }"}` : text);
+      setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text);
       setVoicePreview("");
     },
     onInterimText: (text: string): void => {
