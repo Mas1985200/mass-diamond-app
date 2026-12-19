@@ -7,7 +7,6 @@
 // filmCard.ts and the studio files; this file only draws them.
 
 import { lazy, Suspense, useState } from "react";
-import { createPortal } from "react-dom";
 
 import { FILM_CARD_TEXT, type FilmCardData } from "./filmCard.ts";
 
@@ -37,21 +36,19 @@ export default function FilmCard({ card }: { readonly card: FilmCardData }) {
         {text.open}
       </button>
 
-      {open &&
-        createPortal(
-          <Suspense fallback={null}>
-            <FilmMakerPanel
-              lang={card.lang}
-              plan={{
-                title: card.title,
-                aspectRatio: card.aspectRatio,
-                photoSeconds: card.photoSeconds,
-              }}
-              onClose={() => setOpen(false)}
-            />
-          </Suspense>,
-          document.body,
-        )}
+      {open && (
+        <Suspense fallback={<p className="text-xs text-text-subtle">در حال آماده‌سازی ویرایشگر…</p>}>
+          <FilmMakerPanel
+            lang={card.lang}
+            plan={{
+              title: card.title,
+              aspectRatio: card.aspectRatio,
+              photoSeconds: card.photoSeconds,
+            }}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
