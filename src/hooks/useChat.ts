@@ -7,6 +7,7 @@ import {
   type ChatErrorCode,
 } from "../lib/chatClient";
 import type { AttachedPhoto } from "../lib/imageAttach";
+import { visibleStreamText } from "../features/chat/streamText";
 
 export type ChatRole = "user" | "assistant";
 
@@ -55,10 +56,6 @@ export interface UseChatResult {
   readonly reset: () => void;
 }
 
-const FRAME_MS = 15;
-const MAX_CHARS_PER_TICK = 4;
-const BACKLOG_DIVISOR = 120;
-const MARKER_SOURCE = ":::md-(?:clock|card)~[^\\s]*?:::";
 
 // Sent when the user attaches a photo without writing anything.
 const DEFAULT_PHOTO_PROMPT = "این عکس را توضیح بده.";
@@ -232,39 +229,6 @@ function toFailure(caught: unknown): ChatFailure {
   return { code: "UNKNOWN_ERROR", retryable: true };
 }
 
-function avoidSplitSurrogate(text: string, index: number): number {
-  if (index <= 0 || index >= text.length) {
-    return index;
-  }
-
-  const code = text.charCodeAt(index - 1);
-
-  return code >= 0xd800 && code <= 0xdbff ? index + 1 : index;
-}
-
-function skipMarker(text: string, index: number): number {
-  if (index <= 0 || index >= text.length) {
-    return index;
-  }
-
-  const pattern = new RegExp(MARKER_SOURCE, "g");
-
-  for (const match of text.matchAll(pattern)) {
-    const start = match.index ?? 0;
-    const end = start + match[0].length;
-
-    if (start >= index) {
-      break;
-    }
-
-    if (index < end) {
-      return end;
-    }
-  }
-
-  return index;
-}
-
 function withLocationTag(text: string, location: ChatLocation | null): string {
   if (!location) {
     return text;
@@ -320,114 +284,17 @@ export function useChat(): UseChatResult {
   const abortRef = useRef<AbortController | null>(null);
   const assistantIdRef = useRef<string | null>(null);
   const targetRef = useRef("");
-  const shownRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
-  const lastTickRef = useRef(0);
-  const drainWaitersRef = useRef<Array<() => void>>([]);
-
-  const stopLoop = useCallback((): void => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  }, []);
-
-  const resolveDrain = useCallback((): void => {
-    const waiters = drainWaitersRef.current;
-
-    drainWaitersRef.current = [];
-
-    for (const waiter of waiters) {
-      waiter();
-    }
-  }, []);
 
   const resetStreamState = useCallback((): void => {
-    stopLoop();
     targetRef.current = "";
-    shownRef.current = 0;
     assistantIdRef.current = null;
-    lastTickRef.current = 0;
-  }, [stopLoop]);
-
-  const startLoop = useCallback((): void => {
-    if (rafRef.current !== null) {
-      return;
-    }
-
-    const step = (now: number): void => {
-      rafRef.current = null;
-
-      if (now - lastTickRef.current < FRAME_MS) {
-        rafRef.current = requestAnimationFrame(step);
-        return;
-      }
-
-      lastTickRef.current = now;
-
-      const target = targetRef.current;
-      const shown = shownRef.current;
-      const backlog = target.length - shown;
-
-      if (backlog <= 0) {
-        resolveDrain();
-        return;
-      }
-
-      const amount = Math.min(
-        MAX_CHARS_PER_TICK,
-        Math.max(1, Math.ceil(backlog / BACKLOG_DIVISOR)),
-      );
-
-      const afterSurrogate = avoidSplitSurrogate(
-        target,
-        Math.min(target.length, shown + amount),
-      );
-
-      const next = skipMarker(target, afterSurrogate);
-
-      shownRef.current = next;
-
-      const visible = target.slice(0, next);
-      const assistantId = assistantIdRef.current;
-
-      if (assistantId !== null) {
-        setMessages((previous) =>
-          previous.map((message) =>
-            message.id === assistantId
-              ? { ...message, content: visible }
-              : message,
-          ),
-        );
-      }
-
-      if (next < target.length) {
-        rafRef.current = requestAnimationFrame(step);
-      } else {
-        resolveDrain();
-      }
-    };
-
-    rafRef.current = requestAnimationFrame(step);
-  }, [resolveDrain]);
-
-  const waitForDrain = useCallback((): Promise<void> => {
-    if (shownRef.current >= targetRef.current.length) {
-      return Promise.resolve();
-    }
-
-    return new Promise<void>((resolve) => {
-      drainWaitersRef.current.push(resolve);
-      startLoop();
-    });
-  }, [startLoop]);
+  }, []);
 
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
-      stopLoop();
     };
-  }, [stopLoop]);
+  }, []);
 
   const dispatchMessage = useCallback(
     async (
@@ -489,17 +356,16 @@ export function useChat(): UseChatResult {
             conversationIdRef.current = meta.conversationId;
           },
           onDelta: (delta) => {
-            if (generation !== generationRef.current) {
+            if (generation !== generationRef.current || !delta) {
               return;
             }
 
             targetRef.current += delta;
 
-            if (assistantIdRef.current === null) {
-              const assistantId = createId();
-
+            let assistantId = assistantIdRef.current;
+            if (assistantId === null) {
+              assistantId = createId();
               assistantIdRef.current = assistantId;
-              shownRef.current = 0;
               setIsStreaming(true);
               setMessages((previous) => [
                 ...previous,
@@ -507,7 +373,14 @@ export function useChat(): UseChatResult {
               ]);
             }
 
-            startLoop();
+            const visible = visibleStreamText(targetRef.current);
+            setMessages((previous) =>
+              previous.map((message) =>
+                message.id === assistantId
+                  ? { ...message, content: visible }
+                  : message,
+              ),
+            );
           },
         });
 
@@ -516,8 +389,6 @@ export function useChat(): UseChatResult {
         }
 
         conversationIdRef.current = result.conversationId;
-
-        await waitForDrain();
 
         if (generation !== generationRef.current) {
           return false;
@@ -546,8 +417,6 @@ export function useChat(): UseChatResult {
         if (generation !== generationRef.current) {
           return false;
         }
-
-        stopLoop();
 
         const partialId = assistantIdRef.current;
 
@@ -583,7 +452,7 @@ export function useChat(): UseChatResult {
         }
       }
     },
-    [resetStreamState, startLoop, stopLoop, waitForDrain],
+    [resetStreamState],
   );
 
   const sendMessage = useCallback(
