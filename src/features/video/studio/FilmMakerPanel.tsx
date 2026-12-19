@@ -26,6 +26,7 @@ interface FilmMakerPanelProps {
   // What the chat agreed with the person (see the film card). Without it the
   // screen starts empty, as before.
   readonly plan?: FilmPlan;
+  readonly initialImages?: readonly string[];
   readonly onClose: () => void;
 }
 
@@ -67,8 +68,8 @@ const PRIMARY_BUTTON =
 const FIELD =
   "w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-text placeholder:text-text-subtle focus:outline-none focus:ring-2 focus:ring-primary/40";
 
-export default function FilmMakerPanel({ lang = "fa", plan, onClose }: FilmMakerPanelProps) {
-  const maker = useFilmMaker(plan);
+export default function FilmMakerPanel({ lang = "fa", plan, initialImages, onClose }: FilmMakerPanelProps) {
+  const maker = useFilmMaker(plan, initialImages);
   const text = STUDIO_TEXT[lang];
   const extra = PANEL_TEXT[lang];
   const dir = lang === "fa" ? "rtl" : "ltr";
