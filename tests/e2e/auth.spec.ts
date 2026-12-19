@@ -157,7 +157,7 @@ test("password visibility, forgot-password navigation, and return-to-login work 
   await password.fill("test-only-password");
   await page.getByRole("button", { name: "نمایش رمز عبور" }).click();
   await expect(password).toHaveAttribute("type", "text");
-  await page.getByRole("button", { name: "پنهان کردن رمز عبور" }).click();
+  await page.getByRole("button", { name: "مخفی کردن رمز عبور" }).click();
   await expect(password).toHaveAttribute("type", "password");
 
   await page.getByRole("button", { name: "رمز عبور را فراموش کرده‌اید؟" }).click();
