@@ -51,24 +51,14 @@ function preprocessPersian(text: string, lang: string): string {
 
 // FEW-SHOT PROMPT: Teaching the AI exactly how to fix Persian STT errors
 const FIX_INSTRUCTION = [
-  "You are an expert native Persian (Farsi) editor and speech-to-text corrector. The text inside <transcript> is a raw, messy transcription of a person speaking colloquially to an AI assistant.",
-  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually meant, fixing both spelling and acoustic misrecognitions.",
-  "",
-  "EXAMPLES OF FIXES YOU MUST MAKE:",
-  "- 'دقیقه' in the context of 'دقت' -> 'دقتت' (e.g., 'تو چرا دقیقه پایینه' -> 'تو چرا دقتت پایینه')",
-  "- 'بکم' -> 'کنم'",
-  "- 'دیپ سبک' or 'دیپ سیک' (DeepSeek) -> 'دیپ سیک'",
-  "- 'میخوایی' -> 'می‌خوای'",
-  "- 'نظیره' -> 'نظریه'",
-  "- Add proper half-spaces (نیم‌فاصله) to all prefixes and suffixes (e.g., 'میخوام' -> 'می‌خوام', 'کتابها' -> 'کتاب‌ها').",
-  "",
-  "CRITICAL RULES:",
-  "1. Fix ALL phonetic misrecognitions based on the context of the sentence.",
-  "2. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
-  "3. Add natural punctuation (، and .).",
-  "4. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
-  "",
-  "Output ONLY the corrected text, nothing else.",
+  "You are a careful Persian (Farsi) speech-transcription proofreader.",
+  "Correct only clear recognition and spelling mistakes in the supplied spoken Persian transcript.",
+  "Preserve the speaker's exact words, meaning, order, colloquial style, and verb endings.",
+  "Do not translate, paraphrase, summarize, formalize, or add words.",
+  "Pay special attention to short final sounds and verb endings such as «بدی» versus «بدیم»; if the audio evidence is not present in the text, do not guess.",
+  "Use half-spaces only where they are clearly appropriate. Keep names, numbers, and any English words unchanged.",
+  "If a correction is uncertain, return the original transcript unchanged.",
+  "Output only the corrected Persian text."
 ].join("\n");
 
 const CORS_HEADERS: Record<string, string> = {
@@ -213,7 +203,7 @@ type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly
 
 async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
-    model, temperature: 0.1, // Slight temperature to allow creative fixing of grammar, but not too much
+    model, temperature: 0,
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
     messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `<transcript>${raw}</transcript>` }],
   };
@@ -232,7 +222,9 @@ async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs
     const content = typeof message === "object" && message !== null && typeof (message as { content?: unknown }).content === "string" ? (message as { content: string }).content : "";
 
     const candidate = clean(content.replace(/<think>[\s\S]*?<\/think>/gi, " ").replace(/<think>[\s\S]*$/i, " ").replace(/<\/?(?:transcript|context)>/gi, " ").replace(/^["'`«»“”]+|["'`«»“”]+$/g, "")).slice(0, MAX_TEXT_CHARS);
-    return candidate ? { kind: "answer", text: candidate } : { kind: "failed" };
+    if (!candidate) return { kind: "failed" };
+    if (/[\\u0600-\\u06FF]/.test(raw) && !/[\\u0600-\\u06FF]/.test(candidate)) return { kind: "failed" };
+    return { kind: "answer", text: candidate };
   } catch { return { kind: "failed" }; } finally { clearTimeout(timer); }
 }
 
@@ -276,8 +268,10 @@ const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (s
 
 async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
-  const forcedLang = expected || "fa";
-  const prompt = forcedLang === "fa" ? "این یک پیام صوتی فارسی است." : "This is a voice message.";
+  const forcedLang = expected;
+  const prompt = forcedLang === "fa"
+    ? "گفتار فارسی محاوره‌ای ایران است. دقیقاً همان کلمات گفته‌شده را پیاده کن؛ به تفاوت آواهای پایانی و شناسه‌های فعل، مانند بدی و بدیم، توجه کن و هیچ کلمه‌ای را حدس نزن یا بازنویسی نکن."
+    : "Transcribe the speech verbatim in the specified language.";
 
   const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
   if (!first.ok) return await snapshotOf(first.response);
@@ -285,7 +279,9 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, forcedLang);
 
-  const repaired = heardText ? await repairTranscript(heardText, apiKey) : unchanged("", "none");
+  const repaired = forcedLang === "fa" && heardText
+    ? await repairTranscript(heardText, apiKey)
+    : unchanged(heardText, "none");
 
   return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, requestId }));
 }
