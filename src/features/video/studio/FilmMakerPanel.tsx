@@ -78,12 +78,10 @@ export default function FilmMakerPanel({ lang = "fa", plan, onClose }: FilmMaker
   return (
     <div
       dir={dir}
-      className="fixed inset-0 z-50 overflow-y-auto bg-background text-text"
-      role="dialog"
-      aria-modal="true"
+      className="w-full overflow-hidden rounded-2xl border border-white/10 bg-background text-text"
       aria-label={text.title}
     >
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pb-10 pt-4">
+      <div className="mx-auto flex w-full flex-col gap-4 px-2 py-3">
         <header className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-primary">{text.title}</h2>
           <button type="button" onClick={onClose} className={BUTTON}>
