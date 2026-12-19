@@ -85,4 +85,4 @@ This charter is a standing engineering constraint for Mass Diamond and must be c
 - Keep video creation inside the existing AI Chat conversation. Do not add a crowded home-screen tool grid or force users to navigate to a separate product page.
 - Distinguish local photo motion/parallax from generative image-to-video: local canvas effects do not create new character actions, facial animation, or new scenes. Never promise those capabilities unless a real generative model is actually invoked.
 - Inspect Android and desktop browser capabilities independently. Use WebGPU only after feature detection and retain a CPU/Canvas fallback; do not assume the browser exposes all device RAM, storage, or GPU memory.
-- Never add a new paid provider, external key, or billable cloud inference path without explicit user approval.
+- Never add a new paid provider, external key, or billable cloud inference path without explicit user approval. Cloudflare AI image generation used as the first frame for text-to-video also requires the explicit server opt-in `VIDEO_ALLOW_CLOUDFLARE_IMAGE=true`; credentials being present are not consent to spend.
