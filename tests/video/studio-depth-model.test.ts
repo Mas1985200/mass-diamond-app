@@ -10,6 +10,7 @@ import {
   createTransformersEngine,
   estimateDepth,
   fallbackDepth,
+  pickDepthDevice,
   type DepthEngine,
   type RawDepth,
 } from "../../src/features/video/studio/depthModel.ts";
@@ -169,4 +170,31 @@ test("a model answer without a depth tensor is an error", async () => {
     },
   }));
   await assert.rejects(engine.estimate("u"));
+});
+
+
+test("WebGPU is selected only when the browser returns a usable adapter", async () => {
+  assert.equal(await pickDepthDevice(undefined), "wasm");
+  assert.equal(await pickDepthDevice({ requestAdapter: async () => null }), "wasm");
+  assert.equal(await pickDepthDevice({ requestAdapter: async () => ({}) }), "webgpu");
+  assert.equal(await pickDepthDevice({ requestAdapter: async () => { throw new Error("blocked"); } }), "wasm");
+});
+
+test("the depth pipeline tries WebGPU first and falls back to WASM if initialization fails", async () => {
+  const calls: unknown[][] = [];
+  const engine = createTransformersEngine(async () => ({
+    async pipeline(task: string, model: string, options?: Record<string, unknown>) {
+      calls.push([task, model, options]);
+      if (options?.device === "webgpu") throw new Error("GPU operator unavailable");
+      return async () => ({
+        predicted_depth: { dims: [2, 2], data: [1, 2, 3, 4] },
+      });
+    },
+  }), "m", async () => "webgpu");
+  const result = await engine.estimate("photo");
+  assert.equal(result.width, 2);
+  assert.deepEqual(calls, [
+    ["depth-estimation", "m", { device: "webgpu" }],
+    ["depth-estimation", "m", { device: "wasm" }],
+  ]);
 });
