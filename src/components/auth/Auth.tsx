@@ -103,7 +103,7 @@ export default function Auth({ supabase, recoveryMode = false, onPasswordUpdated
     setMessage(null);
 
     const normalizedEmail = email.trim();
-    if (!normalizedEmail) {
+    if (!isRecovery && !normalizedEmail) {
       setError("invalidEmail");
       return;
     }
@@ -289,10 +289,12 @@ export default function Auth({ supabase, recoveryMode = false, onPasswordUpdated
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <label htmlFor="auth-email" className="block text-sm font-medium text-white/75">{t("auth.email")}</label>
-                <input id="auth-email" name="email" type="email" inputMode="email" autoComplete="email" dir="ltr" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={loading} placeholder={t("auth.emailPlaceholder")} className={inputClassName} />
-              </div>
+              {!isRecovery && (
+                <div className="space-y-2">
+                  <label htmlFor="auth-email" className="block text-sm font-medium text-white/75">{t("auth.email")}</label>
+                  <input id="auth-email" name="email" type="email" inputMode="email" autoComplete="email" dir="ltr" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={loading} placeholder={t("auth.emailPlaceholder")} className={inputClassName} />
+                </div>
+              )}
 
               {needsPassword && (
                 <div className="space-y-2">
