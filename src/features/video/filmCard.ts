@@ -86,8 +86,8 @@ export const FILM_CARD_TEXT: Readonly<
     heading: "فیلم از عکس‌های تو",
     line: (title) =>
       title
-        ? `«${title}» روی گوشی خودت ساخته می‌شود؛ رایگان و بدون محدودیت.`
-        : "فیلم روی گوشی خودت ساخته می‌شود؛ رایگان و بدون محدودیت.",
+        ? `«${title}» روی دستگاه خودت ساخته می‌شود؛ بدون هزینه‌ی پردازش ابری. کیفیت به توان دستگاه بستگی دارد.`
+        : "فیلم روی دستگاه خودت ساخته می‌شود؛ بدون هزینه‌ی پردازش ابری. کیفیت به توان دستگاه بستگی دارد.",
     open: "عکس‌ها را انتخاب کن و بساز",
     onPhone: "روی گوشی تو",
   },
@@ -95,8 +95,8 @@ export const FILM_CARD_TEXT: Readonly<
     heading: "A film from your photos",
     line: (title) =>
       title
-        ? `"${title}" is made on your own phone, free and without limits.`
-        : "The film is made on your own phone, free and without limits.",
+        ? `"${title}" is rendered on your device without cloud-generation charges. Quality depends on your hardware.`
+        : "The film is rendered on your device without cloud-generation charges. Quality depends on your hardware.",
     open: "Choose photos and make it",
     onPhone: "On your phone",
   },
