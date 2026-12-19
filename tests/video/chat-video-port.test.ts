@@ -143,9 +143,10 @@ test("attached chat photos are uploaded only when a generative video is requeste
   });
   const result = await port.create(args, { requestKey: "photo-turn" });
   assert.ok(result.ok);
+  const sourceKey = JSON.stringify(["photo-turn", ["data:image/jpeg;base64,photo-one", "data:image/jpeg;base64,photo-two"]]);
   assert.deepEqual(uploads, [
-    { dataUrl: "data:image/jpeg;base64,photo-one", key: "photo-turn", index: 0 },
-    { dataUrl: "data:image/jpeg;base64,photo-two", key: "photo-turn", index: 1 },
+    { dataUrl: "data:image/jpeg;base64,photo-one", key: sourceKey, index: 0 },
+    { dataUrl: "data:image/jpeg;base64,photo-two", key: sourceKey, index: 1 },
   ]);
   const sent = JSON.parse(String(seen[0].init.body));
   assert.deepEqual(sent.image_paths, ["user/source/photo-0.jpg", "user/source/photo-1.jpg"]);
