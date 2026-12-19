@@ -362,9 +362,8 @@ export function useChat(): UseChatResult {
 
             targetRef.current += delta;
 
-            let assistantId = assistantIdRef.current;
-            if (assistantId === null) {
-              assistantId = createId();
+            const assistantId = assistantIdRef.current ?? createId();
+            if (assistantIdRef.current === null) {
               assistantIdRef.current = assistantId;
               setIsStreaming(true);
               setMessages((previous) => [
@@ -502,7 +501,6 @@ export function useChat(): UseChatResult {
     abortRef.current?.abort();
     abortRef.current = null;
     resetStreamState();
-    resolveDrain();
     clearSavedSession();
     conversationIdRef.current = null;
     failedTextRef.current = null;
@@ -515,10 +513,10 @@ export function useChat(): UseChatResult {
     setError(null);
     setIsSending(false);
     setIsStreaming(false);
-  }, [resetStreamState, resolveDrain]);
+  }, [resetStreamState]);
 
-  // Save the conversation whenever it settles. While a reply is being typed
-  // out nothing is saved; the finished reply is saved when it completes.
+  // Save the conversation whenever it settles. While the server is streaming
+  // response deltas, the finished reply is saved after it completes.
   useEffect(() => {
     if (isStreaming) {
       return;
