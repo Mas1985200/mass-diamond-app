@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 test("renders the Persian authentication screen with RTL direction", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "مس دایموند" })).toBeVisible();
   await expect(page.getByLabel("آدرس ایمیل")).toBeVisible();
-  await expect(page.getByLabel("رمز عبور")).toBeVisible();
+  await expect(page.getByLabel("رمز عبور", { exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("main")).toHaveAttribute("dir", "rtl");
