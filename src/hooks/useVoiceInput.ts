@@ -31,7 +31,7 @@ const MAX_RECORD_SECONDS = 300;
 const MIN_AUDIO_BYTES = 800;
 const AUDIO_BITS_PER_SECOND = 48_000; // Mono speech bitrate keeps 5-minute recordings within the server upload limit.
 const MAX_CONTEXT_SEND_CHARS = 1000;
-const ATTEMPT_TIMEOUT_MS = 30_000;
+const ATTEMPT_TIMEOUT_MS = 45_000;
 
 const MIME_CANDIDATES: readonly string[] = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
