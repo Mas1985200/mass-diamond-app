@@ -19,7 +19,7 @@ export const MAKE_FILM_TOOL: ToolDefinition = {
   function: {
     name: "make_film",
     description:
-      "Makes a film from the person's OWN photos, on their own device without cloud video-generation charges; output quality and duration depend on device capability. Use it when the person sent photos, or says they will, and wants them turned into a film, a slideshow with camera movement, or 'bring the photo to life'. Do not use it for a video made only from words (use create_video). The app shows a compact card whose editor expands inline inside the current chat; write at most two short sentences after the call and never claim the film is finished.",
+      "Builds a local photo film from the person's OWN photos, with camera movement, transitions and captions. It renders on their device without cloud video-generation charges; output quality and duration depend on device capability. Use it only for a slideshow or photo montage. Do NOT use it when they want the person or subject itself to move, a photo transformed into a new scene, anime restyling, or text-to-video; use create_video for genuine generative video when an eligible engine is available. The editor expands inline inside the current chat; write at most two short sentences after the call and never claim the film is finished.",
     parameters: {
       type: "object",
       properties: {
