@@ -35,6 +35,34 @@ const ATTEMPT_TIMEOUT_MS = 45_000;
 
 const MIME_CANDIDATES: readonly string[] = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
+interface LiveSpeechResult {
+  readonly isFinal: boolean;
+  readonly 0: { readonly transcript: string };
+}
+interface LiveSpeechEvent {
+  readonly results: ArrayLike<LiveSpeechResult>;
+}
+interface LiveSpeechRecognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: LiveSpeechEvent) => void) | null;
+  onerror: ((event: { readonly error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type LiveSpeechConstructor = new () => LiveSpeechRecognition;
+
+declare global {
+  interface Window {
+    SpeechRecognition?: LiveSpeechConstructor;
+    webkitSpeechRecognition?: LiveSpeechConstructor;
+  }
+}
+
+
 function isVoiceSupported(): boolean {
   return typeof navigator !== "undefined" && typeof navigator.mediaDevices !== "undefined" && typeof navigator.mediaDevices.getUserMedia === "function" && typeof MediaRecorder !== "undefined";
 }
@@ -107,6 +135,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const [canRetry, setCanRetry] = useState(false);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const liveRecognitionRef = useRef<LiveSpeechRecognition | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const sessionRef = useRef(0);
@@ -128,6 +157,64 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     languageRef.current = options.language;
     getContextRef.current = options.getContext;
   });
+
+
+  // Browser speech recognition is used only for the faint, live preview.
+  // The final text always comes from the server transcription pipeline.
+  const startLivePreview = useCallback((session: number): void => {
+    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+    if (!Recognition) return;
+
+    const languageMap: Record<string, string> = {
+      fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN",
+      ar: "ar-SA", tr: "tr-TR", fr: "fr-FR", de: "de-DE",
+      es: "es-ES", ru: "ru-RU", nl: "nl-NL", ja: "ja-JP",
+    };
+
+    try {
+      const recognition = new Recognition();
+      let previewUnavailable = false;
+      recognition.lang = languageMap[languageRef.current.toLowerCase().split("-")[0] ?? ""] ?? languageRef.current;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = (event) => {
+        if (session !== sessionRef.current || !isRecordingRef.current) return;
+        const pieces: string[] = [];
+        for (let index = 0; index < event.results.length; index += 1) {
+          const value = event.results[index]?.[0]?.transcript?.trim();
+          if (value) pieces.push(value);
+        }
+        const preview = pieces.join(" ").trim();
+        if (preview) onInterimTextRef.current?.(normalizeTranscript(preview, languageRef.current));
+      };
+      recognition.onerror = (event) => {
+        // Live preview is best-effort; the independent recorder remains active.
+        if (["not-allowed", "service-not-allowed", "language-not-supported"].includes(event.error ?? "")) {
+          previewUnavailable = true;
+        }
+      };
+      recognition.onend = () => {
+        if (previewUnavailable || session !== sessionRef.current || !isRecordingRef.current) return;
+        try { recognition.start(); } catch { /* The final recorder remains authoritative. */ }
+      };
+      liveRecognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      liveRecognitionRef.current = null;
+    }
+  }, []);
+
+  const stopLivePreview = useCallback((abort = false): void => {
+    const recognition = liveRecognitionRef.current;
+    liveRecognitionRef.current = null;
+    if (!recognition) return;
+    recognition.onend = null;
+    recognition.onresult = null;
+    try {
+      if (abort) recognition.abort();
+      else recognition.stop();
+    } catch { /* Recognition may already have stopped. */ }
+  }, []);
 
   const keepPending = useCallback((pending: PendingRecording | null): void => { pendingRef.current = pending; setCanRetry(pending !== null); }, []);
 
@@ -177,6 +264,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     abortRef.current = null; busyRef.current = false; isRecordingRef.current = false; setState("idle"); setSeconds(0);
     keepPending(code !== null && shouldKeepRecording(code, serviceSaidRetry) ? { blob, requestId } : null);
 
+    if (onInterimTextRef.current) onInterimTextRef.current("");
     if (code) { setError(code); return; }
     const cleaned = normalizeTranscript(text, languageRef.current);
     if (!cleaned) { setError("no_speech"); return; }
@@ -187,7 +275,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     release();
     if (session !== sessionRef.current) { chunksRef.current = []; return; }
     isRecordingRef.current = false;
-    if (onInterimTextRef.current) onInterimTextRef.current("");
     const blob = new Blob(chunksRef.current, { type: mimeType || "audio/webm" });
     chunksRef.current = []; recorderRef.current = null;
 
@@ -211,6 +298,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       });
     } catch (failure) {
       if (session !== sessionRef.current) return;
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       isRecordingRef.current = false;
       busyRef.current = false;
       setError(micErrorCode(failure));
@@ -230,6 +319,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         : new MediaRecorder(stream);
     } catch {
       stream.getTracks().forEach((track) => track.stop());
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       isRecordingRef.current = false;
       busyRef.current = false;
       setError("unsupported");
@@ -248,6 +339,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     recorder.onerror = () => {
       if (session !== sessionRef.current) return;
       release();
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       chunksRef.current = [];
       recorderRef.current = null;
       isRecordingRef.current = false;
@@ -261,6 +354,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       recorder.start(1000);
     } catch {
       release();
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       recorderRef.current = null;
       isRecordingRef.current = false;
       busyRef.current = false;
@@ -278,7 +373,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     limitRef.current = window.setTimeout(() => {
       if (recorder.state === "recording") recorder.stop();
     }, MAX_RECORD_SECONDS * 1000);
-  }, [finish, release]);
+  }, [finish, release, stopLivePreview]);
 
   const start = useCallback(async (): Promise<void> => {
     if (busyRef.current) return;
@@ -294,14 +389,16 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     const session = sessionRef.current + 1;
     sessionRef.current = session;
+    startLivePreview(session);
     await startMediaRecorder(session);
-  }, [keepPending, startMediaRecorder]);
+  }, [keepPending, startLivePreview, startMediaRecorder]);
 
   const stop = useCallback((): void => {
     isRecordingRef.current = false;
+    stopLivePreview(false);
     const recorder = recorderRef.current;
     if (recorder && recorder.state === "recording") recorder.stop();
-  }, []);
+  }, [stopLivePreview]);
 
   const retry = useCallback((): void => {
     const pending = pendingRef.current;
@@ -314,26 +411,29 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
   const cancel = useCallback((): void => {
     isRecordingRef.current = false;
+    stopLivePreview(true);
     sessionRef.current += 1;
     if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
     const recorder = recorderRef.current; recorderRef.current = null;
     if (recorder && recorder.state !== "inactive") recorder.stop();
     release(); chunksRef.current = []; keepPending(null); busyRef.current = false; setState("idle"); setSeconds(0);
     if (onInterimTextRef.current) onInterimTextRef.current("");
-  }, [keepPending, release]);
+  }, [keepPending, release, stopLivePreview]);
 
   const clearError = useCallback(() => setError(null), []);
 
   useEffect(() => {
     return () => {
       isRecordingRef.current = false;
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       sessionRef.current += 1;
       if (abortRef.current) abortRef.current.abort();
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== "inactive") recorder.stop();
       release(); pendingRef.current = null;
     };
-  }, [release]);
+  }, [release, stopLivePreview]);
 
   return { supported: isVoiceSupported(), state, error, seconds, canRetry, start, stop, cancel, retry, clearError };
 }
