@@ -36,6 +36,24 @@ test("switches to sign-up and validates mismatched passwords locally on mobile",
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
+test("shows a specific message when the email is already registered", async ({ page }) => {
+  await page.getByRole("tab", { name: "ساخت حساب" }).click();
+  await page.route("**/auth/v1/signup**", async (route) => {
+    await route.fulfill({
+      status: 422,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "user_already_exists", msg: "User already registered" }),
+    });
+  });
+
+  await page.getByLabel("آدرس ایمیل").fill("existing@example.com");
+  await page.getByLabel("رمز عبور", { exact: true }).fill("safe-test-password");
+  await page.getByLabel("تکرار رمز عبور").fill("safe-test-password");
+  await page.getByRole("button", { name: "ساخت حساب", exact: true }).click();
+
+  await expect(page.getByRole("alert")).toContainText("این ایمیل قبلاً ثبت شده است.");
+});
+
 test("375x667 mobile login has no horizontal overflow and the full form is reachable by scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
 
