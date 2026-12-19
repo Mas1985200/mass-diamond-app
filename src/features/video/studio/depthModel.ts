@@ -172,6 +172,30 @@ interface TransformersModule {
   pipeline(task: string, model: string, options?: Record<string, unknown>): Promise<DepthPipeline>;
 }
 
+export type DepthDevice = "webgpu" | "wasm";
+export type DepthDevicePicker = () => Promise<DepthDevice>;
+
+// WebGPU is optional: probe the browser at runtime and keep a CPU/WASM fallback.
+// This is a capability check, not a promise of unlimited access to device memory.
+export async function pickDepthDevice(
+  gpu: { readonly requestAdapter?: () => Promise<unknown> } | null | undefined,
+): Promise<DepthDevice> {
+  if (!gpu || typeof gpu.requestAdapter !== "function") return "wasm";
+  try {
+    return (await gpu.requestAdapter()) ? "webgpu" : "wasm";
+  } catch {
+    return "wasm";
+  }
+}
+
+async function browserDepthDevice(): Promise<DepthDevice> {
+  if (typeof navigator === "undefined") return "wasm";
+  const nav = navigator as Navigator & {
+    readonly gpu?: { readonly requestAdapter?: () => Promise<unknown> };
+  };
+  return pickDepthDevice(nav.gpu);
+}
+
 export type TransformersLoader = () => Promise<TransformersModule>;
 
 const browserLoader: TransformersLoader = async () =>
@@ -181,12 +205,23 @@ const browserLoader: TransformersLoader = async () =>
 export function createTransformersEngine(
   load: TransformersLoader = browserLoader,
   modelId: string = DEPTH_MODEL_ID,
+  pickDevice: DepthDevicePicker = browserDepthDevice,
 ): DepthEngine {
   let pending: Promise<DepthPipeline> | null = null;
   const getPipeline = (): Promise<DepthPipeline> => {
     if (!pending) {
       pending = load()
-        .then((lib) => lib.pipeline("depth-estimation", modelId))
+        .then(async (lib) => {
+          const device = await pickDevice();
+          if (device === "webgpu") {
+            try {
+              return await lib.pipeline("depth-estimation", modelId, { device: "webgpu" });
+            } catch {
+              // Unsupported GPU operators or driver failures fall back to WASM.
+            }
+          }
+          return lib.pipeline("depth-estimation", modelId, { device: "wasm" });
+        })
         .catch((error) => {
           pending = null; // try again next time (the network may come back)
           throw error;
