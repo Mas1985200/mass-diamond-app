@@ -148,6 +148,7 @@ function buildEngine(): Built | null {
     CF_IMAGE_MODEL: Deno.env.get("CF_IMAGE_MODEL"),
     VIDEO_SELF_WORKER: Deno.env.get("VIDEO_SELF_WORKER"),
     VIDEO_WORKER_PICKUP_SECONDS: Deno.env.get("VIDEO_WORKER_PICKUP_SECONDS"),
+    VIDEO_ALLOW_PAID: Deno.env.get("VIDEO_ALLOW_PAID"),
   };
   const client = createServiceClient(url, serviceKey);
   const limits = readVideoLimits((n) => Deno.env.get(n));
