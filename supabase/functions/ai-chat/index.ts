@@ -37,7 +37,7 @@ import { describePhotos, withPhotoDescription } from "./attachments/describe.ts"
 import { lookupPhotoSubject } from "./attachments/visual-search.ts";
 import { startAgent } from "./agent.ts";
 import { routeCapability, type Capability } from "./routing/capability.ts";
-import { createVideoPort } from "./video/port.ts";
+import { createVideoPort, uuidFromText } from "./video/port.ts";
 import { pinModel, scopeToTurn, turnKeyOf, withVideoRules } from "./video/mode.ts";
 import { prepareIllustration } from "./images/illustrate.ts";
 import { createSseResponse } from "./sse.ts";
@@ -50,6 +50,68 @@ const RECALL_MAX_LENGTH = 300;
 
 const BACKGROUND_DELAY_MS = 8_000;
 const SUMMARY_TIMEOUT_MS = 20_000;
+
+const VIDEO_SOURCE_BUCKET = "videos";
+const MAX_VIDEO_SOURCE_IMAGE_CHARS = 1_500_000;
+
+function decodeVideoSourceImage(dataUrl: string): {
+  readonly bytes: Uint8Array;
+  readonly contentType: string;
+  readonly extension: string;
+} | null {
+  if (dataUrl.length > MAX_VIDEO_SOURCE_IMAGE_CHARS) return null;
+  const match = /^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) return null;
+  try {
+    const binary = atob(match[2]);
+    if (binary.length === 0 || binary.length > 1_100_000) return null;
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    const format = match[1];
+    return {
+      bytes,
+      contentType: `image/${format}`,
+      extension: format === "jpeg" ? "jpg" : format,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function uploadVideoSourceImage(
+  adminClient: ReturnType<typeof createClient>,
+  userId: string,
+  dataUrl: string,
+  requestKey: string,
+  index: number,
+): Promise<string | null> {
+  const decoded = decodeVideoSourceImage(dataUrl);
+  if (!decoded) return null;
+  const sourceId = await uuidFromText(`${userId}|${requestKey}|${index}`);
+  const path = `${userId}/source/${sourceId}.${decoded.extension}`;
+  const { error } = await adminClient.storage
+    .from(VIDEO_SOURCE_BUCKET)
+    .upload(path, decoded.bytes, {
+      contentType: decoded.contentType,
+      upsert: true,
+    });
+  if (error) {
+    console.error("video source image upload failed:", error.message);
+    return null;
+  }
+  return path;
+}
+
+async function deleteVideoSourceImages(
+  adminClient: ReturnType<typeof createClient>,
+  paths: readonly string[],
+): Promise<void> {
+  if (paths.length === 0) return;
+  const { error } = await adminClient.storage.from(VIDEO_SOURCE_BUCKET).remove([...paths]);
+  if (error) console.error("video source image cleanup failed:", error.message);
+}
 
 async function collectChunks(
   chunks: AsyncGenerator<string, void, void>,
@@ -226,6 +288,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
           authorization: request.headers.get("Authorization") ?? "",
           conversationId,
           apiKey: supabaseAnonKey,
+          images: photos,
+          uploadImage: (dataUrl, requestKey, index) =>
+            uploadVideoSourceImage(adminClient, user.id, dataUrl, requestKey, index),
+          deleteImages: (paths) => deleteVideoSourceImages(adminClient, paths),
         }),
         body.videoModel,
       ),
