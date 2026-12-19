@@ -123,3 +123,65 @@ test("a busy answer keeps the wait and the limit, and is worth trying again", ()
   });
   assert.deepEqual(busy("VIDEO_QUEUE_UNAVAILABLE"), { ok: false, code: "temporary", retryable: true });
 });
+
+
+test("attached chat photos are uploaded only when a generative video is requested and their paths are sent", async () => {
+  const { impl, seen } = fake(200, { ok: true, existing: false, job });
+  const uploads: Array<{ dataUrl: string; key: string; index: number }> = [];
+  const deleted: string[][] = [];
+  const port = createVideoPort({
+    baseUrl: "https://p.supabase.co",
+    authorization: "Bearer user-token",
+    conversationId: "c1",
+    fetchImpl: impl,
+    images: ["data:image/jpeg;base64,photo-one", "data:image/jpeg;base64,photo-two"],
+    uploadImage: async (dataUrl, key, index) => {
+      uploads.push({ dataUrl, key, index });
+      return `user/source/photo-${index}.jpg`;
+    },
+    deleteImages: async (paths) => { deleted.push([...paths]); },
+  });
+  const result = await port.create(args, { requestKey: "photo-turn" });
+  assert.ok(result.ok);
+  assert.deepEqual(uploads, [
+    { dataUrl: "data:image/jpeg;base64,photo-one", key: "photo-turn", index: 0 },
+    { dataUrl: "data:image/jpeg;base64,photo-two", key: "photo-turn", index: 1 },
+  ]);
+  const sent = JSON.parse(String(seen[0].init.body));
+  assert.deepEqual(sent.image_paths, ["user/source/photo-0.jpg", "user/source/photo-1.jpg"]);
+  assert.deepEqual(deleted, []);
+});
+
+test("source photos are cleaned when the video function clearly refuses the request", async () => {
+  const { impl, seen } = fake(402, { ok: false, error: { code: "VIDEO_QUOTA_EXCEEDED" } });
+  const deleted: string[][] = [];
+  const port = createVideoPort({
+    baseUrl: "https://p.supabase.co",
+    authorization: "Bearer user-token",
+    conversationId: "c1",
+    fetchImpl: impl,
+    images: ["data:image/jpeg;base64,photo-one"],
+    uploadImage: async () => "user/source/photo.jpg",
+    deleteImages: async (paths) => { deleted.push([...paths]); },
+  });
+  const result = await port.create(args, { requestKey: "photo-turn" });
+  assert.deepEqual(result, { ok: false, code: "quota_exceeded", retryable: false });
+  assert.deepEqual(deleted, [["user/source/photo.jpg"]]);
+  assert.deepEqual(JSON.parse(String(seen[0].init.body)).image_paths, ["user/source/photo.jpg"]);
+});
+
+test("a photo upload failure prevents a text-only video from starting", async () => {
+  const { impl, seen } = fake(200, { ok: true, existing: false, job });
+  const port = createVideoPort({
+    baseUrl: "https://p.supabase.co",
+    authorization: "Bearer user-token",
+    conversationId: "c1",
+    fetchImpl: impl,
+    images: ["data:image/jpeg;base64,photo-one"],
+    uploadImage: async () => null,
+  });
+  assert.deepEqual(await port.create(args, { requestKey: "photo-turn" }), {
+    ok: false, code: "temporary", retryable: true,
+  });
+  assert.equal(seen.length, 0);
+});
