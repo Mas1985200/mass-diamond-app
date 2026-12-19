@@ -280,7 +280,13 @@ const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (s
 async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
   const forcedLang = expected;
-  const prompt = forcedLang === "fa" ? "این یک پیام صوتی فارسی است." : "This is a voice message.";
+  const prompt = forcedLang === "fa"
+    ? [
+      "گفتار فارسی محاوره‌ای ایران است؛ متن را دقیق و بدون بازنویسی پیاده کن.",
+      "به تفاوت آواهای پایانی و شناسه‌های فعل، مثل «بدی» و «بدیم»، دقت کن.",
+      context ? `زمینهٔ مکالمه فقط برای تشخیص واژه‌ها: ${context}` : "",
+    ].filter(Boolean).join(" ")
+    : "This is conversational speech. Transcribe it verbatim.";
 
   const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
   if (!first.ok) return await snapshotOf(first.response);
