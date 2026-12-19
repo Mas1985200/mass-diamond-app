@@ -545,8 +545,8 @@ export default function ChatScreen() {
             {liveVoicePreview && (
               <div aria-hidden="true" dir="auto" className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-sm leading-6">
                 <span className="text-text">{draft}</span>
-                {draft.trim() && <span className="text-text/45"> </span>}
-                <span className="text-text/45">{voicePreview}</span>
+                {draft.trim() && <span className="text-text/55"> </span>}
+                <span className="text-text/55">{voicePreview}</span>
               </div>
             )}
             <textarea
