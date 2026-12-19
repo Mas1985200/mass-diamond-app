@@ -242,7 +242,8 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
         const result = readCreateAnswer(response.status, answer);
         const terminalExisting = result.ok && result.existing &&
           ["succeeded", "failed", "canceled"].includes(result.status);
-        if ((!result.ok || terminalExisting) && imagePaths.length > 0) {
+        const definitiveRefusal = !result.ok && result.code !== "temporary";
+        if ((definitiveRefusal || terminalExisting) && imagePaths.length > 0) {
           try {
             await config.deleteImages?.(imagePaths);
           } catch {
