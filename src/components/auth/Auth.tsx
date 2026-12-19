@@ -30,6 +30,7 @@ function getAuthErrorKey(error: unknown): AuthErrorKey {
   if (message.includes("invalid login credentials") || message.includes("invalid credentials")) return "invalidCredentials";
   if (message.includes("email not confirmed")) return "emailNotConfirmed";
   if (message.includes("user already registered") || message.includes("already been registered")) return "emailAlreadyRegistered";
+  if (message.includes("user already registered") || message.includes("already been registered")) return "emailAlreadyRegistered";
   if (message.includes("password should be at least") || message.includes("password is too short")) return "passwordTooShort";
   if (message.includes("unable to validate email address") || message.includes("invalid email")) return "invalidEmail";
   if (message.includes("email rate limit exceeded") || message.includes("rate limit")) return "rateLimit";
