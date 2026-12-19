@@ -64,6 +64,11 @@ export interface VideoPortConfig {
   apiKey?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  // The photos attached to this chat turn. They are uploaded only if the AI
+  // actually calls create_video, never for ordinary photo questions.
+  images?: readonly string[];
+  uploadImage?: (dataUrl: string, requestKey: string, index: number) => Promise<string | null>;
+  deleteImages?: (paths: readonly string[]) => Promise<void>;
 }
 
 export const VIDEO_FUNCTION_PATH = "/functions/v1/video-engine";
@@ -181,6 +186,31 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
       };
       if (config.apiKey) headers.apikey = config.apiKey;
 
+      const imagePaths: string[] = [];
+      const images = (config.images ?? []).slice(0, 3);
+      if (images.length > 0) {
+        if (!config.uploadImage) {
+          return { ok: false, code: "temporary", retryable: true };
+        }
+        for (let index = 0; index < images.length; index += 1) {
+          let path: string | null = null;
+          try {
+            path = await config.uploadImage(images[index], options.requestKey, index);
+          } catch {
+            path = null;
+          }
+          if (!path) {
+            try {
+              await config.deleteImages?.(imagePaths);
+            } catch {
+              // Keep the original failure; a later storage cleanup can retry.
+            }
+            return { ok: false, code: "temporary", retryable: true };
+          }
+          imagePaths.push(path);
+        }
+      }
+
       const body: Record<string, unknown> = {
         action: "submit",
         client_request_id: await uuidFromText(options.requestKey),
@@ -196,6 +226,7 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
         model: args.model,
       };
       if (options.parentJobId) body.parent_job_id = options.parentJobId;
+      if (imagePaths.length > 0) body.image_paths = imagePaths;
 
       try {
         const response = await fetchImpl(url, {
@@ -205,8 +236,20 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
           signal: AbortSignal.timeout(config.timeoutMs ?? DEFAULT_TIMEOUT_MS),
         });
         const answer: unknown = await response.json().catch(() => null);
-        return readCreateAnswer(response.status, answer);
+        const result = readCreateAnswer(response.status, answer);
+        const terminalExisting = result.ok && result.existing &&
+          ["succeeded", "failed", "canceled"].includes(result.status);
+        if ((!result.ok || terminalExisting) && imagePaths.length > 0) {
+          try {
+            await config.deleteImages?.(imagePaths);
+          } catch {
+            // The video result is still authoritative; cleanup can be retried.
+          }
+        }
+        return result;
       } catch {
+        // The server may have accepted the job before the connection failed.
+        // Keep the source files so an accepted job is never broken.
         return { ok: false, code: "temporary", retryable: true };
       }
     },
