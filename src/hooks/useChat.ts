@@ -334,7 +334,9 @@ export function useChat(): UseChatResult {
 
       if (appendUserMessage) {
         setMessages((previous) => [
-          ...previous,
+          ...(photos.length > 0
+            ? previous.map((message) => message.imageData ? { ...message, imageData: undefined } : message)
+            : previous),
           {
             id: createId(),
             role: "user",
