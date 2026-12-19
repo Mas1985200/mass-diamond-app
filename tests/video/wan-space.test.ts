@@ -23,7 +23,8 @@ import type { VideoRequest } from "../../supabase/functions/video-engine/provide
 const BASE = "https://example-space.hf.space";
 const PNG_B64 = "iVBORw0KGgo" + "A".repeat(200);
 const ENV = { HF_TOKEN: "secret", HF_VIDEO_SPACE_URL: BASE };
-const ENV_TEXT = { ...ENV, CF_ACCOUNT_ID: "acc", CF_AI_TOKEN: "cf" };
+const ENV_TEXT = { ...ENV, CF_ACCOUNT_ID: "acc", CF_AI_TOKEN: "cf", VIDEO_ALLOW_CLOUDFLARE_IMAGE: "true" };
+const ENV_TEXT_DISABLED = { ...ENV, CF_ACCOUNT_ID: "acc", CF_AI_TOKEN: "cf" };
 
 const request = (over: Partial<VideoRequest> = {}): VideoRequest => ({
   kind: "text_to_video",
@@ -154,8 +155,9 @@ test("config needs the token; address and name have safe defaults and are cleane
   assert.equal(readWanConfig({ HF_TOKEN: "t" })?.apiName, "generate_video");
 });
 
-test("text to video is offered only when the picture maker is configured", () => {
+test("text to video is disabled unless Cloudflare image generation is explicitly enabled", () => {
   assert.deepEqual(createWanSpaceProvider(ENV).capabilities.kinds, ["image_to_video"]);
+  assert.deepEqual(createWanSpaceProvider(ENV_TEXT_DISABLED).capabilities.kinds, ["image_to_video"]);
   assert.deepEqual(createWanSpaceProvider(ENV_TEXT).capabilities.kinds, ["text_to_video", "image_to_video"]);
 });
 
@@ -210,9 +212,9 @@ test("text to video: a picture is made, uploaded, then the call is started with 
   assert.equal(data[1], "a red fox in snow");
 });
 
-test("text to video without the picture maker's secrets stops with a clear error", async () => {
+test("text to video without explicit Cloudflare opt-in stops before making a request", async () => {
   const { fake, seen } = network();
-  const provider = createWanSpaceProvider(ENV, fake);
+  const provider = createWanSpaceProvider(ENV_TEXT_DISABLED, fake);
   await assert.rejects(() => provider.submit(request()), { code: "not_configured", retryable: false });
   assert.equal(seen.length, 0);
 });
