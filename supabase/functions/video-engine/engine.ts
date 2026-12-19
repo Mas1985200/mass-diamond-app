@@ -133,6 +133,16 @@ async function buildRequest(
   };
 }
 
+// Releases private source photos once a job can no longer retry.
+async function removeSourceImages(deps: EngineDeps, job: Job): Promise<void> {
+  if (!deps.files.remove || job.sourceImagePaths.length === 0) return;
+  try {
+    await deps.files.remove(job.sourceImagePaths);
+  } catch (error) {
+    console.error("video source image cleanup failed:", error);
+  }
+}
+
 // Ends a job as failed and gives the credits back, once.
 async function failJob(
   deps: EngineDeps,
@@ -153,6 +163,7 @@ async function failJob(
   if (refund > 0) {
     await deps.store.refundCredits(job.userId, refund, job.createdAt);
   }
+  if (updated?.status === "failed") await removeSourceImages(deps, updated);
   return updated ?? job;
 }
 
@@ -366,6 +377,7 @@ async function finishJob(
     errorCode: null,
     errorMessage: null,
   });
+  if (updated?.status === "succeeded") await removeSourceImages(deps, updated);
   return updated ?? job;
 }
 
@@ -459,6 +471,7 @@ export async function cancelVideo(
   if (refund > 0) {
     await deps.store.refundCredits(userId, refund, job.createdAt);
   }
+  if (updated?.status === "canceled") await removeSourceImages(deps, updated);
   return updated ?? job;
 }
 
