@@ -188,6 +188,9 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
 
       const imagePaths: string[] = [];
       const images = (config.images ?? []).slice(0, 3);
+      // A different attached picture must never collide with an earlier job
+      // that used the same words and settings.
+      const sourceRequestKey = JSON.stringify([options.requestKey, images]);
       if (images.length > 0) {
         if (!config.uploadImage) {
           return { ok: false, code: "temporary", retryable: true };
@@ -195,7 +198,7 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
         for (let index = 0; index < images.length; index += 1) {
           let path: string | null = null;
           try {
-            path = await config.uploadImage(images[index], options.requestKey, index);
+            path = await config.uploadImage(images[index], sourceRequestKey, index);
           } catch {
             path = null;
           }
@@ -213,7 +216,7 @@ export function createVideoPort(config: VideoPortConfig): VideoPort {
 
       const body: Record<string, unknown> = {
         action: "submit",
-        client_request_id: await uuidFromText(options.requestKey),
+        client_request_id: await uuidFromText(sourceRequestKey),
         conversation_id: config.conversationId,
         prompt: args.idea,
         engine_prompt: args.enginePrompt,
