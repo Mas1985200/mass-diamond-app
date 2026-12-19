@@ -106,7 +106,8 @@ test("375x667 mobile login has no horizontal overflow and the full form is reach
   }
 
   expect(metrics.document.scrollHeight).toBeGreaterThan(667);
-  expect(metrics.submit!.bottom).toBeGreaterThan(667);
+  // The compacted header now places the submit button inside the initial viewport.
+  expect(metrics.submit!.bottom).toBeLessThanOrEqual(667);
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(submit).toBeInViewport();
