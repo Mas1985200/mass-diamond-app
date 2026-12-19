@@ -6,7 +6,6 @@ import { I18nProvider } from "./i18n/I18nProvider";
 import Auth from "./components/auth/Auth";
 import ChatScreen from "./components/chat/ChatScreen";
 
-// A blocked or very slow network must never keep the app on the loading dots.
 const SESSION_WAIT_MS = 6000;
 
 export default function App() {
@@ -20,19 +19,14 @@ export default function App() {
 function AppGate() {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
 
     const finish = (next: Session | null) => {
-      if (!isMounted) {
-        return;
-      }
-
-      if (next) {
-        setSession(next);
-      }
-
+      if (!isMounted) return;
+      setSession(next);
       setIsLoadingSession(false);
     };
 
@@ -44,14 +38,18 @@ function AppGate() {
       .catch(() => finish(null))
       .finally(() => window.clearTimeout(timer));
 
-    // A session that arrives late still takes the person into the app.
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        if (isMounted) {
-          setSession(nextSession);
-        }
-      },
-    );
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!isMounted) return;
+
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+      } else if (event === "SIGNED_OUT") {
+        setIsPasswordRecovery(false);
+      }
+
+      setSession(nextSession);
+      setIsLoadingSession(false);
+    });
 
     return () => {
       isMounted = false;
@@ -62,10 +60,14 @@ function AppGate() {
 
   if (isLoadingSession) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background text-text-subtle text-sm">
-        ...
+      <div className="flex min-h-screen items-center justify-center bg-[#050907] text-sm text-white/50" role="status" aria-label="Loading session">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-[#39ff88]/20 border-t-[#39ff88]" />
       </div>
     );
+  }
+
+  if (isPasswordRecovery) {
+    return <Auth supabase={supabase} recoveryMode onPasswordUpdated={() => setIsPasswordRecovery(false)} />;
   }
 
   if (!session) {
