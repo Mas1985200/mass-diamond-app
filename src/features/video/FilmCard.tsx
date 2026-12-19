@@ -12,7 +12,13 @@ import { FILM_CARD_TEXT, type FilmCardData } from "./filmCard.ts";
 
 const FilmMakerPanel = lazy(() => import("./studio/FilmMakerPanel.tsx"));
 
-export default function FilmCard({ card }: { readonly card: FilmCardData }) {
+export default function FilmCard({
+  card,
+  initialImages = [],
+}: {
+  readonly card: FilmCardData;
+  readonly initialImages?: readonly string[];
+}) {
   const [open, setOpen] = useState(false);
   const text = FILM_CARD_TEXT[card.lang];
 
@@ -40,6 +46,7 @@ export default function FilmCard({ card }: { readonly card: FilmCardData }) {
         <Suspense fallback={<p className="text-xs text-text-subtle">در حال آماده‌سازی ویرایشگر…</p>}>
           <FilmMakerPanel
             lang={card.lang}
+            initialImages={initialImages}
             plan={{
               title: card.title,
               aspectRatio: card.aspectRatio,
