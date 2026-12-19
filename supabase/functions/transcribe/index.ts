@@ -20,6 +20,7 @@ const REPLAY_TTL_MS = 120_000;
 const REPLAY_MAX_ENTRIES = 200;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 const MAX_TEXT_CHARS = 4_000;
+const MAX_CONTEXT_CHARS = 240;
 
 const FIX_ATTEMPT_TIMEOUT_MS = 8_000;
 const FIX_TOTAL_BUDGET_MS = 12_000;
@@ -92,6 +93,7 @@ function fail(requestId: string, status: number, code: ErrorCode, message: strin
 
 function describeError(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 function clean(value: string): string { return value.replace(/\s+/g, " ").trim(); }
+function readContext(value: FormDataEntryValue | null): string { return typeof value === "string" ? clean(value).slice(-MAX_CONTEXT_CHARS) : ""; }
 
 async function signedInUserId(request: Request): Promise<string | null> {
   const header = request.headers.get("Authorization") ?? "";
@@ -214,11 +216,11 @@ function fixModels(): string[] {
 
 type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly kind: "failed" };
 
-async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
+async function askFixModel(model: string, raw: string, context: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
     model, temperature: 0.1, // Slight temperature to allow creative fixing of grammar, but not too much
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
-    messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `<transcript>${raw}</transcript>` }],
+    messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `${context ? `<conversation_context>${context}</conversation_context>\\n` : ""}<transcript>${raw}</transcript>` }],
   };
 
   const controller = new AbortController();
@@ -239,7 +241,7 @@ async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs
   } catch { return { kind: "failed" }; } finally { clearTimeout(timer); }
 }
 
-async function repairTranscript(raw: string, apiKey: string): Promise<Repaired> {
+async function repairTranscript(raw: string, apiKey: string, context: string): Promise<Repaired> {
   const models = fixModels();
   if (models.length === 0 || raw.length < FIX_MIN_CHARS || raw.length > FIX_MAX_CHARS) return unchanged(raw, "none");
 
@@ -251,7 +253,7 @@ async function repairTranscript(raw: string, apiKey: string): Promise<Repaired> 
     if (left < FIX_MIN_ATTEMPT_MS) break;
 
     lastModel = model;
-    const answer = await askFixModel(model, raw, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
+    const answer = await askFixModel(model, raw, context, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
     if (answer.kind === "failed") continue;
 
     return { text: answer.text, fixed: answer.text !== raw, model };
@@ -277,13 +279,14 @@ function readClientRequestId(value: FormDataEntryValue | null): string {
 const limiter = createRateLimiter(readLimit(), RATE_WINDOW_MS);
 const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (snapshot) => snapshot.status === 200);
 
-async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string): Promise<Snapshot> {
+async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
   const forcedLang = expected;
   const prompt = forcedLang === "fa"
     ? [
       "گفتار فارسی محاوره‌ای ایران است؛ متن را دقیق و بدون بازنویسی پیاده کن.",
       "به تفاوت آواهای پایانی و شناسه‌های فعل، مثل «بدی» و «بدیم»، دقت کن.",
+      ...(context ? [`زمینهٔ گفت‌وگو فقط برای تشخیص واژه‌ها و نام‌هاست؛ آن را به متن اضافه نکن: ${context}`] : []),
     ].filter(Boolean).join(" ")
     : "This is conversational speech. Transcribe it verbatim.";
 
@@ -293,7 +296,7 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, forcedLang);
 
-  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey) : unchanged(heardText, "none");
+  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey, context) : unchanged(heardText, "none");
 
   return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, requestId }));
 }
@@ -326,12 +329,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (!expected) return fail(requestId, 400, "BAD_REQUEST", "A valid transcription language is required.", false);
 
 
+    const context = readContext(form.get("context"));
     const clientRequestId = readClientRequestId(form.get("request_id"));
 
     const work = async (): Promise<Snapshot> => {
       const decision = limiter.check(userId);
       if (!decision.allowed) return await snapshotOf(fail(requestId, 429, "RATE_LIMITED", "Too many voice requests. Try again shortly.", true, { "Retry-After": String(decision.retryAfterSeconds) }));
-      return await transcribeRecording(requestId, apiKey, audio, name, expected);
+      return await transcribeRecording(requestId, apiKey, audio, name, expected, context);
     };
 
     const snapshot = clientRequestId ? await replay.run(`${userId}:${clientRequestId}`, work) : await work();
