@@ -37,7 +37,6 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
   const logo = mobileHeader.locator("svg").first();
   const persianToggle = mobileHeader.getByRole("button", { name: "فارسی", exact: true });
   const englishToggle = mobileHeader.getByRole("button", { name: "EN", exact: true });
-  const authCard = authSection.locator(":scope > div").nth(1);
   const email = page.getByLabel("آدرس ایمیل");
   const password = page.getByLabel("رمز عبور", { exact: true });
   const submit = page.getByRole("button", { name: "ورود", exact: true });
@@ -51,9 +50,12 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
 
   const metrics = await page.evaluate(() => {
     const main = document.querySelector("main");
-    const form = document.querySelector("main form");
+    const authSection = document.querySelector("main section:has(#auth-email)");
+    const mobileHeader = authSection?.querySelector(":scope > div");
+    const authCard = authSection?.querySelector(":scope > div:nth-child(2)");
+    const form = authSection?.querySelector("form");
     const submitButton = form?.querySelector('button[type="submit"]');
-    const rect = (element: Element | null) => {
+    const rect = (element: Element | null | undefined) => {
       if (!element) return null;
       const box = element.getBoundingClientRect();
       return { x: box.x, y: box.y, width: box.width, height: box.height, right: box.right, bottom: box.bottom };
@@ -63,12 +65,12 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
       document: { clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
       bodyScrollWidth: document.body.scrollWidth,
       main: main ? { clientHeight: main.clientHeight, scrollHeight: main.scrollHeight, overflowY: getComputedStyle(main).overflowY } : null,
-      logo: rect(document.querySelector("main section svg")),
-      header: rect(document.querySelector("main section > div")),
-      languageToggle: rect(document.querySelector("main section > div button[aria-pressed]")?.parentElement ?? null),
-      authCard: rect(document.querySelector("main section > div:nth-child(2)")),
-      email: rect(document.querySelector("#auth-email")),
-      password: rect(document.querySelector("#auth-password")),
+      logo: rect(mobileHeader?.querySelector("svg")),
+      header: rect(mobileHeader),
+      languageToggle: rect(mobileHeader?.querySelector("button[aria-pressed]")?.parentElement),
+      authCard: rect(authCard),
+      email: rect(authSection?.querySelector("#auth-email")),
+      password: rect(authSection?.querySelector("#auth-password")),
       submit: rect(submitButton),
     };
   });
