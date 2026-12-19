@@ -223,7 +223,7 @@ async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs
 
     const candidate = clean(content.replace(/<think>[\s\S]*?<\/think>/gi, " ").replace(/<think>[\s\S]*$/i, " ").replace(/<\/?(?:transcript|context)>/gi, " ").replace(/^["'`«»“”]+|["'`«»“”]+$/g, "")).slice(0, MAX_TEXT_CHARS);
     if (!candidate) return { kind: "failed" };
-    if (/[\\u0600-\\u06FF]/.test(raw) && !/[\\u0600-\\u06FF]/.test(candidate)) return { kind: "failed" };
+    if (/[\u0600-\u06FF]/.test(raw) && !/[\u0600-\u06FF]/.test(candidate)) return { kind: "failed" };
     return { kind: "answer", text: candidate };
   } catch { return { kind: "failed" }; } finally { clearTimeout(timer); }
 }
