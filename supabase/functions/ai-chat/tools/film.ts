@@ -19,7 +19,7 @@ export const MAKE_FILM_TOOL: ToolDefinition = {
   function: {
     name: "make_film",
     description:
-      "Makes a film from the person's OWN photos, on their own phone (free, no limit). Use it when the person sent photos, or says they will, and wants them turned into a film, a slideshow with camera movement, or 'bring the photo to life'. Do not use it for a video made only from words (use create_video). The app shows a card with a button that opens the film studio; write at most two short sentences after the call and never claim the film is finished.",
+      "Makes a film from the person's OWN photos, on their own device without cloud video-generation charges; output quality and duration depend on device capability. Use it when the person sent photos, or says they will, and wants them turned into a film, a slideshow with camera movement, or 'bring the photo to life'. Do not use it for a video made only from words (use create_video). The app shows a card with a button that opens the film studio; write at most two short sentences after the call and never claim the film is finished.",
     parameters: {
       type: "object",
       properties: {
@@ -117,7 +117,7 @@ export function runMakeFilm(
     data: {
       status: "ready",
       photo_seconds: plan.photoSeconds,
-      hint: "The app now shows a card with a button that opens the film studio on the person's own phone; they choose their photos there and the film is made on their phone, free. The photos are used as they are: a look such as anime is not drawn onto the person's own photos yet, so do not promise one. Write one or two short sentences in the user's language: what the film will be, and that the button below opens the studio. Never say the film is finished.",
+      hint: "The app now shows a card with a button that opens the film studio on the person's own phone; they choose their photos there and the film is made on their phone, free. This local photo-motion editor does not generate new anime characters or cinematic scenes. Do not promise generative image-to-video unless a real generative provider is actually used. Write one or two short sentences in the user's language: what the film will be, and that the button below opens the studio. Never say the film is finished.",
     },
     cards: [
       {
