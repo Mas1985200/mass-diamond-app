@@ -60,7 +60,7 @@ function decodeVideoSourceImage(dataUrl: string): {
   readonly extension: string;
 } | null {
   if (dataUrl.length > MAX_VIDEO_SOURCE_IMAGE_CHARS) return null;
-  const match = /^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
   if (!match) return null;
   try {
     const binary = atob(match[2]);
