@@ -294,6 +294,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       });
     } catch (failure) {
       if (session !== sessionRef.current) return;
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       isRecordingRef.current = false;
       busyRef.current = false;
       setError(micErrorCode(failure));
@@ -313,6 +315,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         : new MediaRecorder(stream);
     } catch {
       stream.getTracks().forEach((track) => track.stop());
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       isRecordingRef.current = false;
       busyRef.current = false;
       setError("unsupported");
@@ -331,6 +335,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     recorder.onerror = () => {
       if (session !== sessionRef.current) return;
       release();
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       chunksRef.current = [];
       recorderRef.current = null;
       isRecordingRef.current = false;
@@ -344,6 +350,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       recorder.start(1000);
     } catch {
       release();
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       recorderRef.current = null;
       isRecordingRef.current = false;
       busyRef.current = false;
@@ -361,7 +369,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     limitRef.current = window.setTimeout(() => {
       if (recorder.state === "recording") recorder.stop();
     }, MAX_RECORD_SECONDS * 1000);
-  }, [finish, release]);
+  }, [finish, release, stopLivePreview]);
 
   const start = useCallback(async (): Promise<void> => {
     if (busyRef.current) return;
@@ -386,7 +394,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     stopLivePreview(false);
     const recorder = recorderRef.current;
     if (recorder && recorder.state === "recording") recorder.stop();
-  }, []);
+  }, [stopLivePreview]);
 
   const retry = useCallback((): void => {
     const pending = pendingRef.current;
@@ -400,7 +408,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const cancel = useCallback((): void => {
     isRecordingRef.current = false;
     stopLivePreview(true);
-    if (onInterimTextRef.current) onInterimTextRef.current("");
     sessionRef.current += 1;
     if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
     const recorder = recorderRef.current; recorderRef.current = null;
@@ -414,6 +421,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   useEffect(() => {
     return () => {
       isRecordingRef.current = false;
+      stopLivePreview(true);
+      onInterimTextRef.current?.("");
       sessionRef.current += 1;
       if (abortRef.current) abortRef.current.abort();
       const recorder = recorderRef.current;
