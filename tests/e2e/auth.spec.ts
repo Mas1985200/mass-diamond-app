@@ -16,20 +16,27 @@ test("renders the Persian authentication screen with RTL direction", async ({ pa
   await expect(page.locator("main")).toHaveAttribute("dir", "rtl");
 });
 
-test("switches from sign-in to sign-up and validates mismatched passwords locally", async ({ page }) => {
+test("switches to sign-up and validates mismatched passwords locally on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.getByRole("tab", { name: "ساخت حساب" }).click();
 
-  await expect(page.getByLabel("تکرار رمز عبور")).toBeVisible();
-  await page.getByLabel("آدرس ایمیل").fill("playwright@example.com");
-  await page.getByLabel("رمز عبور", { exact: true }).fill("safe-test-password");
-  await page.getByLabel("تکرار رمز عبور").fill("different-test-password");
-  await page.getByRole("button", { name: "ساخت حساب", exact: true }).click();
+  const email = page.getByLabel("آدرس ایمیل");
+  const password = page.getByLabel("رمز عبور", { exact: true });
+  const confirmation = page.getByLabel("تکرار رمز عبور");
+  const submit = page.getByRole("button", { name: "ساخت حساب", exact: true });
+
+  await expect(confirmation).toBeVisible();
+  await email.fill("playwright@example.com");
+  await password.fill("safe-test-password");
+  await confirmation.fill("different-test-password");
+  await submit.scrollIntoViewIfNeeded();
+  await submit.click();
 
   await expect(page.getByRole("alert")).toContainText("رمزهای عبور با یکدیگر مطابقت ندارند.");
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
-test("renders the auth header and form cleanly at 375x667 without horizontal or vertical clipping", async ({ page }) => {
+test("375x667 mobile login has no horizontal overflow and the full form is reachable by scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
 
   const authSection = page.locator("main section").filter({ has: page.getByLabel("آدرس ایمیل") });
@@ -49,7 +56,6 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
   await expect(submit).toBeVisible();
 
   const metrics = await page.evaluate(() => {
-    const main = document.querySelector("main");
     const authSection = document.querySelector("main section:has(#auth-email)");
     const mobileHeader = authSection?.querySelector(":scope > div");
     const authCard = authSection?.querySelector(":scope > div:nth-child(2)");
@@ -62,9 +68,12 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
     };
     return {
       viewport: { width: window.innerWidth, height: window.innerHeight },
-      document: { clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
+      document: {
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+      },
       bodyScrollWidth: document.body.scrollWidth,
-      main: main ? { clientHeight: main.clientHeight, scrollHeight: main.scrollHeight, overflowY: getComputedStyle(main).overflowY } : null,
       logo: rect(mobileHeader?.querySelector("img")),
       header: rect(mobileHeader),
       languageToggle: rect(mobileHeader?.querySelector("button[aria-pressed]")?.parentElement),
@@ -96,9 +105,69 @@ test("renders the auth header and form cleanly at 375x667 without horizontal or 
     expect(box!.right, `${name} should not overflow the right edge`).toBeLessThanOrEqual(375);
   }
 
-  expect(metrics.main).not.toBeNull();
-  expect(metrics.main!.scrollHeight, "main content should not be vertically clipped by its own container").toBeLessThanOrEqual(metrics.main!.clientHeight + 1);
-  expect(metrics.document.scrollHeight, "the document should extend far enough to contain the submit button").toBeGreaterThanOrEqual(metrics.submit!.bottom);
+  expect(metrics.document.scrollHeight).toBeGreaterThan(667);
+  expect(metrics.submit!.bottom).toBeGreaterThan(667);
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(submit).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test("authentication layout has no horizontal overflow across phone, tablet, and desktop widths", async ({ page }) => {
+  const viewports = [
+    { width: 320, height: 640 },
+    { width: 360, height: 800 },
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+    { width: 414, height: 896 },
+    { width: 430, height: 932 },
+    { width: 768, height: 1024 },
+    { width: 1023, height: 768 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+  ];
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    const metrics = await page.evaluate(() => {
+      const authSection = document.querySelector("main section:has(#auth-email)");
+      const card = authSection?.querySelector(":scope > div:nth-child(2)");
+      const box = card?.getBoundingClientRect();
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        cardLeft: box?.left ?? null,
+        cardRight: box?.right ?? null,
+      };
+    });
+
+    expect(metrics.documentWidth, `document overflow at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.width);
+    expect(metrics.bodyWidth, `body overflow at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.width);
+    expect(metrics.cardLeft, `auth card missing at ${viewport.width}x${viewport.height}`).not.toBeNull();
+    expect(metrics.cardLeft!, `auth card clipped on left at ${viewport.width}px`).toBeGreaterThanOrEqual(0);
+    expect(metrics.cardRight!, `auth card clipped on right at ${viewport.width}px`).toBeLessThanOrEqual(viewport.width);
+  }
+});
+
+test("password visibility, forgot-password navigation, and return-to-login work without submitting data", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+
+  const password = page.getByLabel("رمز عبور", { exact: true });
+  await password.fill("test-only-password");
+  await page.getByRole("button", { name: "نمایش رمز عبور" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "پنهان کردن رمز عبور" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+
+  await page.getByRole("button", { name: "رمز عبور را فراموش کرده‌اید؟" }).click();
+  await expect(page.getByRole("heading", { name: "بازیابی رمز عبور" })).toBeVisible();
+  await expect(page.getByLabel("آدرس ایمیل")).toBeVisible();
+  await expect(page.getByLabel("رمز عبور", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "بازگشت به ورود" }).click();
+  await expect(page.getByRole("heading", { name: "مس دایموند" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ادامه با حساب گوگل" })).toBeVisible();
 });
 
 test("language switch updates the document direction and visible labels", async ({ page }) => {
