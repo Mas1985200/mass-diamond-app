@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { canMakeFilm, createBrowserEnv } from "./browserEnv.ts";
+import { recommendedStudioQuality } from "./deviceProfile.ts";
 import {
   EMPTY_DRAFT,
   draftFromPlan,
@@ -93,9 +94,10 @@ function fileNameFor(mimeType: string): string {
 // The plan agreed in the chat (see the film card), when the screen was opened
 // from it: the screen starts with that title, shape and time for each photo.
 export function useFilmMaker(plan?: FilmPlan): FilmMakerHandle {
-  const [draft, dispatch] = useReducer(draftReducer, plan, (start) =>
-    start ? draftFromPlan(start) : EMPTY_DRAFT,
-  );
+  const [draft, dispatch] = useReducer(draftReducer, plan, (start) => ({
+    ...(start ? draftFromPlan(start) : EMPTY_DRAFT),
+    quality: recommendedStudioQuality(),
+  }));
   const [phase, setPhase] = useState<FilmPhase>("editing");
   const [progress, setProgress] = useState<FilmProgress | null>(null);
   const [error, setError] = useState<StudioErrorCode | null>(null);
