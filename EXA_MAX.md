@@ -68,3 +68,11 @@ A task is complete only when the requested behavior is implemented, relevant reg
 
 ---
 This charter is a standing engineering constraint for Mass Diamond and must be consulted before making project decisions or reporting completion.
+
+## 8. True live streaming behavior
+
+- Assistant replies must render actual server-sent model deltas as they arrive. Do not buffer completed chunks and replay them through a simulated character-by-character typewriter queue.
+- Keep internal structured-card markers hidden only while a marker token is incomplete; preserve completed markers for the existing renderer.
+- Persian live dictation must not be represented as "real-time" when the only live source is optional browser speech recognition. File-based Whisper transcription starts after recording ends and cannot provide interim text.
+- If reliable Persian interim text is required, use a backend streaming speech-to-text provider whose documented language support explicitly includes Persian. Keep API credentials server-side, measure latency/accuracy/cost, and do not add a paid provider or secret requirement without approval.
+- Test both streams independently: microphone audio-to-text while speaking, and assistant SSE text-to-screen while generating.
