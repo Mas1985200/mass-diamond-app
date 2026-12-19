@@ -196,8 +196,9 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       };
       recognition.onerror = (event) => {
         // Live preview is best-effort; the independent recorder remains active.
-        if (["not-allowed", "service-not-allowed", "language-not-supported"].includes(event.error ?? "")) {
+        if (["not-allowed", "service-not-allowed", "language-not-supported", "network", "aborted"].includes(event.error ?? "")) {
           previewUnavailable = true;
+          onInterimTextRef.current?.("");
         }
       };
       recognition.onend = () => {
