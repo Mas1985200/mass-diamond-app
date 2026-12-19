@@ -51,14 +51,27 @@ function preprocessPersian(text: string, lang: string): string {
 
 // FEW-SHOT PROMPT: Teaching the AI exactly how to fix Persian STT errors
 const FIX_INSTRUCTION = [
-  "You are a careful Persian (Farsi) speech-transcription proofreader.",
-  "Correct only clear recognition and spelling mistakes in the supplied spoken Persian transcript.",
-  "Preserve the speaker's exact words, meaning, order, colloquial style, and verb endings.",
-  "Do not translate, paraphrase, summarize, formalize, or add words.",
-  "Pay special attention to short final sounds and verb endings such as «بدی» versus «بدیم»; if the audio evidence is not present in the text, do not guess.",
-  "Use half-spaces only where they are clearly appropriate. Keep names, numbers, and any English words unchanged.",
-  "If a correction is uncertain, return the original transcript unchanged.",
-  "Output only the corrected Persian text."
+  "You are an expert native Persian (Farsi) editor and speech-to-text corrector. The text inside <transcript> is a raw, messy transcription of a person speaking colloquially to an AI assistant.",
+  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually said, fixing clear spelling and acoustic misrecognitions.",
+  "",
+  "EXAMPLES OF FIXES YOU MUST MAKE:",
+  "- 'دقیقه' in the context of 'دقت' -> 'دقتت' (e.g., 'تو چرا دقیقه پایینه' -> 'تو چرا دقتت پایینه')",
+  "- 'بکم' -> 'کنم'",
+  "- 'دیپ سبک' or 'دیپ سیک' (DeepSeek) -> 'دیپ سیک'",
+  "- 'میخوایی' -> 'می‌خوای'",
+  "- 'نظیره' -> 'نظریه'",
+  "- Add proper half-spaces (نیم‌فاصله) to all prefixes and suffixes (e.g., 'میخوام' -> 'می‌خوام', 'کتابها' -> 'کتاب‌ها').",
+  "",
+  "CRITICAL RULES:",
+  "1. Use the words and grammar within the spoken sentence to disambiguate words that sound alike; never add words that are not supported by the recording.",
+  "2. Pay special attention to colloquial Persian verb endings and short final sounds (for example بدی / بدیم), but do not guess when the audio evidence is ambiguous.",
+  "3. Preserve the speaker’s exact intent, wording, and informal tone. Do not paraphrase, summarize, or make the sentence more formal.",
+  "4. If a correction is uncertain, keep the raw transcription rather than inventing a more plausible sentence.",
+  "5. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
+  "6. Add natural punctuation (، and .).",
+  "7. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
+  "",
+  "Output ONLY the corrected text, nothing else.",
 ].join("\n");
 
 const CORS_HEADERS: Record<string, string> = {
@@ -203,7 +216,7 @@ type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly
 
 async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
-    model, temperature: 0,
+    model, temperature: 0.1, // Slight temperature to allow creative fixing of grammar, but not too much
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
     messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `<transcript>${raw}</transcript>` }],
   };
@@ -222,9 +235,7 @@ async function askFixModel(model: string, raw: string, apiKey: string, timeoutMs
     const content = typeof message === "object" && message !== null && typeof (message as { content?: unknown }).content === "string" ? (message as { content: string }).content : "";
 
     const candidate = clean(content.replace(/<think>[\s\S]*?<\/think>/gi, " ").replace(/<think>[\s\S]*$/i, " ").replace(/<\/?(?:transcript|context)>/gi, " ").replace(/^["'`«»“”]+|["'`«»“”]+$/g, "")).slice(0, MAX_TEXT_CHARS);
-    if (!candidate) return { kind: "failed" };
-    if (/[\u0600-\u06FF]/.test(raw) && !/[\u0600-\u06FF]/.test(candidate)) return { kind: "failed" };
-    return { kind: "answer", text: candidate };
+    return candidate ? { kind: "answer", text: candidate } : { kind: "failed" };
   } catch { return { kind: "failed" }; } finally { clearTimeout(timer); }
 }
 
@@ -270,8 +281,11 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
   const forcedLang = expected;
   const prompt = forcedLang === "fa"
-    ? "گفتار فارسی محاوره‌ای ایران است. دقیقاً همان کلمات گفته‌شده را پیاده کن؛ به تفاوت آواهای پایانی و شناسه‌های فعل، مانند بدی و بدیم، توجه کن و هیچ کلمه‌ای را حدس نزن یا بازنویسی نکن."
-    : "Transcribe the speech verbatim in the specified language.";
+    ? [
+      "گفتار فارسی محاوره‌ای ایران است؛ متن را دقیق و بدون بازنویسی پیاده کن.",
+      "به تفاوت آواهای پایانی و شناسه‌های فعل، مثل «بدی» و «بدیم»، دقت کن.",
+    ].filter(Boolean).join(" ")
+    : "This is conversational speech. Transcribe it verbatim.";
 
   const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
   if (!first.ok) return await snapshotOf(first.response);
@@ -279,9 +293,7 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, forcedLang);
 
-  const repaired = forcedLang === "fa" && heardText
-    ? await repairTranscript(heardText, apiKey)
-    : unchanged(heardText, "none");
+  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey) : unchanged(heardText, "none");
 
   return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, requestId }));
 }
@@ -311,6 +323,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     const rawLanguage = form.get("language");
     const expected = typeof rawLanguage === "string" && LANGUAGE_PATTERN.test(rawLanguage.trim().toLowerCase()) ? rawLanguage.trim().toLowerCase() : "";
+    if (!expected) return fail(requestId, 400, "BAD_REQUEST", "A valid transcription language is required.", false);
+
 
     const clientRequestId = readClientRequestId(form.get("request_id"));
 
