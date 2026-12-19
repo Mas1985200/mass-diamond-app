@@ -73,6 +73,8 @@ export interface VideoFiles {
   upload(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
   // A short-lived link to a private file; null when it cannot be made.
   signedUrl(path: string, ttlSeconds: number): Promise<string | null>;
+  // Optional cleanup for private source photos after a job is terminal.
+  remove?(paths: readonly string[]): Promise<void>;
 }
 
 export interface DownloadedVideo {
