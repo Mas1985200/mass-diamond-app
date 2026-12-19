@@ -21,7 +21,7 @@ import {
   type PhotoChanges,
 } from "./filmDraft.ts";
 import { makeFilm, type FilmStage, type ThreeDMode } from "./makeFilm.ts";
-import { createBrowserPhotoDeps, importPhoto, releasePhoto } from "./photoIntake.ts";
+import { createBrowserPhotoDeps, importPhoto, releasePhoto, type PhotoFile } from "./photoIntake.ts";
 import type { StudioErrorCode } from "./studioTexts.ts";
 import type { StudioAspect, StudioQuality } from "./types.ts";
 import type { StudioWarning } from "./validate.ts";
@@ -93,7 +93,7 @@ function fileNameFor(mimeType: string): string {
 
 // The plan agreed in the chat (see the film card), when the screen was opened
 // from it: the screen starts with that title, shape and time for each photo.
-export function useFilmMaker(plan?: FilmPlan): FilmMakerHandle {
+export function useFilmMaker(plan?: FilmPlan, initialImages: readonly string[] = []): FilmMakerHandle {
   const [draft, dispatch] = useReducer(draftReducer, plan, (start) => ({
     ...(start ? draftFromPlan(start) : EMPTY_DRAFT),
     quality: recommendedStudioQuality(),
@@ -114,6 +114,8 @@ export function useFilmMaker(plan?: FilmPlan): FilmMakerHandle {
   const aliveRef = useRef(true);
   const draftRef = useRef(draft);
   const outputRef = useRef<FilmOutput | null>(null);
+  const initialImagesRef = useRef(initialImages);
+  const importedInitialRef = useRef(false);
   const threeDRef = useRef(threeD);
   draftRef.current = draft;
   outputRef.current = output;
@@ -155,6 +157,32 @@ export function useFilmMaker(plan?: FilmPlan): FilmMakerHandle {
     },
     [photoDeps],
   );
+
+  // Reuse the full-resolution compressed images the person already sent in chat.
+  // They remain in this tab only and are decoded locally; no second upload is made.
+  useEffect(() => {
+    if (importedInitialRef.current || initialImagesRef.current.length === 0) return;
+    importedInitialRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      const files: PhotoFile[] = [];
+      for (const dataUrl of initialImagesRef.current.slice(0, 3)) {
+        if (!dataUrl.startsWith("data:image/")) continue;
+        try {
+          const response = await fetch(dataUrl);
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          if (blob.size > 0 && blob.type.startsWith("image/")) files.push(blob);
+        } catch {
+          // A single unavailable photo must not prevent the others from loading.
+        }
+      }
+      if (!cancelled && files.length > 0) await addPhotos(files);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [addPhotos]);
 
   const removePhoto = useCallback(
     (id: string): void => {
