@@ -58,7 +58,7 @@ export interface FilmMakerHandle {
   readonly output: FilmOutput | null;
   // Whether the photos are made 3D (on by default).
   readonly threeD: boolean;
-  readonly addPhotos: (files: ArrayLike<File>) => Promise<void>;
+  readonly addPhotos: (files: ArrayLike<PhotoFile>) => Promise<void>;
   readonly removePhoto: (id: string) => void;
   readonly movePhoto: (id: string, direction: -1 | 1) => void;
   readonly updatePhoto: (id: string, changes: PhotoChanges) => void;
@@ -133,7 +133,7 @@ export function useFilmMaker(plan?: FilmPlan, initialImages: readonly string[] =
   }, [photoDeps]);
 
   const addPhotos = useCallback(
-    async (files: ArrayLike<File>): Promise<void> => {
+    async (files: ArrayLike<PhotoFile>): Promise<void> => {
       setError(null);
       for (let i = 0; i < files.length; i += 1) {
         const result = await importPhoto(files[i], photoDeps);
