@@ -76,3 +76,13 @@ This charter is a standing engineering constraint for Mass Diamond and must be c
 - Persian live dictation must not be represented as "real-time" when the only live source is optional browser speech recognition. File-based Whisper transcription starts after recording ends and cannot provide interim text.
 - If reliable Persian interim text is required, use a backend streaming speech-to-text provider whose documented language support explicitly includes Persian. Keep API credentials server-side, measure latency/accuracy/cost, and do not add a paid provider or secret requirement without approval.
 - Test both streams independently: microphone audio-to-text while speaking, and assistant SSE text-to-screen while generating.
+
+
+## 9. Video cost safety and device-first direction
+
+- Paid video providers must not be selected by automatic fallback or explicit model selection unless the user has approved paid usage and the server has the explicit opt-in `VIDEO_ALLOW_PAID=true`. A configured paid API key alone is never permission to spend.
+- The default video experience must prefer local browser processing where it can meet the requested result, use existing free/quota-limited providers only with honest availability and quota messaging, and never describe a quota-limited service as unlimited.
+- Keep video creation inside the existing AI Chat conversation. Do not add a crowded home-screen tool grid or force users to navigate to a separate product page.
+- Distinguish local photo motion/parallax from generative image-to-video: local canvas effects do not create new character actions, facial animation, or new scenes. Never promise those capabilities unless a real generative model is actually invoked.
+- Inspect Android and desktop browser capabilities independently. Use WebGPU only after feature detection and retain a CPU/Canvas fallback; do not assume the browser exposes all device RAM, storage, or GPU memory.
+- Never add a new paid provider, external key, or billable cloud inference path without explicit user approval.
