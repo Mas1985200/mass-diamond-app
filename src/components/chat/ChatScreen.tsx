@@ -351,6 +351,8 @@ export default function ChatScreen() {
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
   const voiceBusy = voice.state !== "idle";
+  const liveVoicePreview = Boolean(voicePreview && (voice.state === "recording" || voice.state === "transcribing"));
+  const displayedDraft = liveVoicePreview ? `${draft}${draft.trim() ? " " : ""}${voicePreview}` : draft;
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null); const fileInputRef = useRef<HTMLInputElement | null>(null); const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const sheetEntryRef = useRef(false); const skipPopRef = useRef(false); const mainRef = useRef<HTMLElement | null>(null); const listRef = useRef<HTMLUListElement | null>(null);
@@ -376,7 +378,7 @@ export default function ChatScreen() {
   useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice, speech]);
   useEffect(() => { if (!voice.error || voice.canRetry) return; const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS); return () => { window.clearTimeout(timer); }; }, [voice.error, voice.canRetry, clearVoiceError]);
   useEffect(() => { const next = pathForMode(activeId, window.location.pathname); if (next !== null) window.history.replaceState(window.history.state, "", next); }, [activeId]);
-  useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, activeId]);
+  useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, voicePreview, activeId]);
   useEffect(() => { if (!hasMessages || !stickToBottomRef.current) return; if (!touchingRef.current) scrollToBottom(); const frame = requestAnimationFrame(() => { if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); return () => { cancelAnimationFrame(frame); }; }, [messages, showThinking, error, hasMessages, viewportHeight, scrollToBottom]);
   useEffect(() => { if (!hasMessages || typeof ResizeObserver === "undefined") return; const main = mainRef.current; const list = listRef.current; if (!main || !list) return; const observer = new ResizeObserver((entries) => { for (const entry of entries) { if (entry.target === main) lastResizeAtRef.current = Date.now(); } if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); observer.observe(main); observer.observe(list); return () => { observer.disconnect(); }; }, [hasMessages, scrollToBottom]);
 
@@ -539,7 +541,7 @@ export default function ChatScreen() {
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           <div className="relative">
-            {voicePreview && (voice.state === "recording" || voice.state === "transcribing") && (
+            {liveVoicePreview && (
               <div aria-hidden="true" dir="auto" className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-sm leading-6">
                 <span className="text-text">{draft}</span>
                 {draft.trim() && <span className="text-text/45"> </span>}
@@ -548,7 +550,8 @@ export default function ChatScreen() {
             )}
             <textarea
               ref={inputRef}
-              value={draft}
+              value={displayedDraft}
+              readOnly={liveVoicePreview}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
               onKeyUp={handleKeyUp}
@@ -557,7 +560,7 @@ export default function ChatScreen() {
               enterKeyHint="send"
               placeholder={placeholder}
               style={{ outline: "none", boxShadow: "none" }}
-              className={`relative block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 placeholder:text-text-subtle ${voicePreview && (voice.state === "recording" || voice.state === "transcribing") ? "text-transparent caret-primary" : "text-text"}`}
+              className={`relative block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 placeholder:text-text-subtle ${liveVoicePreview ? "text-transparent caret-primary" : "text-text"}`}
             />
           </div>
 
