@@ -213,6 +213,12 @@ export function createSupabaseFiles(client: SupabaseClient): VideoFiles {
         .createSignedUrl(path, ttlSeconds);
       return error || !data?.signedUrl ? null : data.signedUrl;
     },
+
+    async remove(paths) {
+      if (paths.length === 0) return;
+      const { error } = await client.storage.from(VIDEO_BUCKET).remove([...paths]);
+      if (error) throw new Error(`remove source images: ${error.message}`);
+    },
   };
 }
 
