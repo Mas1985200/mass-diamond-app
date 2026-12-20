@@ -188,12 +188,10 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         }
         const preview = pieces.join(" ").trim();
         if (!preview) return;
-        const language = languageRef.current.trim().toLowerCase().split(/[-_]/)[0] ?? "";
-        // Never show an English-only browser guess as Persian live text.
-        if (language === "fa" && /[A-Za-z]/.test(preview) && !/[\u0600-\u06FF]/.test(preview)) {
-          onInterimTextRef.current?.("");
-          return;
-        }
+        // Keep Latin-only interim results too: Persian speakers often switch to
+        // English within the same sentence (for example, "سلام, how are you?").
+        // The recognizer is configured for the UI language, but any English
+        // words it does return must not be silently discarded.
         onInterimTextRef.current?.(normalizeTranscript(preview, languageRef.current));
       };
       recognition.onerror = (event) => {
