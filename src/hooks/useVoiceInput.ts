@@ -410,8 +410,10 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     const session = sessionRef.current + 1;
     sessionRef.current = session;
-    startLivePreview(session);
     await startMediaRecorder(session);
+    if (session === sessionRef.current && isRecordingRef.current && recorderRef.current?.state === "recording") {
+      startLivePreview(session);
+    }
   }, [keepPending, startLivePreview, startMediaRecorder]);
 
   const stop = useCallback((): void => {
