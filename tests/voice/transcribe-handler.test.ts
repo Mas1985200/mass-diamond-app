@@ -34,6 +34,7 @@ globals.Deno = {
 let speechMode: "ok" | "down" = "ok";
 let speechCalls = 0;
 let lastSpeechPrompt = "";
+let lastSpeechLanguage: FormDataEntryValue | null = null;
 let lastFixRequest: Record<string, unknown> | null = null;
 let fixResponseText = "سلام دنیا.";
 let transcriptionText = "سلام دنیا";
@@ -64,6 +65,7 @@ globalThis.fetch = (async (
     speechCalls += 1;
     const form = init?.body as FormData | undefined;
     lastSpeechPrompt = String(form?.get("prompt") ?? "");
+    lastSpeechLanguage = form?.get("language") ?? null;
 
     if (speechMode === "down") {
       return new Response("unavailable", { status: 500 });
@@ -176,6 +178,16 @@ test("a recording becomes text", async () => {
   assert.equal(answer.status, 200);
   assert.equal(answer.body.success, true);
   assert.equal(answer.body.text, "سلام دنیا");
+});
+
+test("auto mode lets Whisper detect Persian even when the app language is English", async () => {
+  const answer = await send({ user: "user-auto-language", language: "auto" });
+
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.text, "سلام دنیا");
+  assert.equal(answer.body.language, "fa");
+  assert.equal(lastSpeechLanguage, null);
+  assert.equal(lastSpeechPrompt, "");
 });
 
 test("conversation context is passed to the Persian transcription prompt", async () => {
