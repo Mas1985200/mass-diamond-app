@@ -52,25 +52,25 @@ const CHAT_UI_TEXT = {
   fa: {
     placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
     photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس.` },
-    cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی", listen: "شنیدن", stopListen: "توقف",
+    cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی", listen: "شنیدن", pauseListen: "مکث", resumeListen: "ادامه", stopListen: "توقف", like: "مفید بود", dislike: "مفید نبود",
     voiceNotInstalled: "صدای فارسی در دستگاه شما نصب نیست.",
   },
   en: {
     placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
     photoError: { unsupported: "Only images are supported.", unreadable: "Photo could not be read.", limit: `Max ${MAX_PHOTOS} photos.` },
-    cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice", listen: "Listen", stopListen: "Stop",
+    cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice", listen: "Listen", pauseListen: "Pause", resumeListen: "Resume", stopListen: "Stop", like: "Helpful", dislike: "Not helpful",
     voiceNotInstalled: "Persian voice is not installed on this device.",
   },
   zh: {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
-    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", stopListen: "停止",
+    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
     voiceNotInstalled: "此设备未安装波斯语语音。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
     photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
-    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", stopListen: "रोकें",
+    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", pauseListen: "रोकें", resumeListen: "जारी रखें", stopListen: "बंद करें", like: "उपयोगी", dislike: "उपयोगी नहीं",
     voiceNotInstalled: "फ़ारसी आवाज़ इस डिवाइस पर स्थापित नहीं है।",
   }
 };
@@ -317,7 +317,7 @@ export default function ChatScreen() {
   const voiceLanguage = language;
   const uiText = CHAT_UI_TEXT[lang];
 
-  const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset } = useChat();
+  const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset, setMessageFeedback } = useChat();
   const [draft, setDraft] = useState("");
   const [voicePreview, setVoicePreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(() => initialModeId(window.location.pathname));
@@ -484,7 +484,7 @@ export default function ChatScreen() {
               );
               const initialImages = precedingImageMessage?.imageData;
               const textOnly = parts.filter((p): p is { kind: "text"; text: string } => p.kind === "text").map(p => p.text).join(" ");
-              const speechLang = getSpeechLang(message.content);
+              const speechLang = getSpeechLang(textOnly);
 
               return (
                 <li key={message.id} className="w-full">
@@ -501,25 +501,63 @@ export default function ChatScreen() {
                     })}
                   </div>
                   
-                  {speech.isSupported && textOnly.length > 0 && (
-                    <div className="mt-1 flex flex-col gap-1">
-                      <button 
-                        type="button" 
-                        onClick={() => {
-                          if (speech.speakingId === message.id) {
-                            speech.stop();
-                          } else {
-                            speech.speak(textOnly, speechLang, message.id);
-                          }
-                        }}
-                        className={`flex items-center gap-1.5 w-fit rounded-full px-2 py-1 text-xs transition-colors ${speech.speakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
+                  {textOnly.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5" dir="ltr">
+                      {speech.isSupported && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (speech.speakingId === message.id) {
+                                if (speech.isPaused) speech.resume();
+                                else speech.pause();
+                              } else {
+                                speech.speak(textOnly, speechLang, message.id);
+                              }
+                            }}
+                            aria-label={speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}
+                            title={speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}
+                            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition-colors ${speech.speakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
+                          >
+                            {speech.speakingId === message.id && !speech.isPaused ? <PauseIcon /> : speech.speakingId === message.id && speech.isPaused ? <PlayIcon /> : <SpeakerIcon />}
+                            <span>{speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}</span>
+                          </button>
+                          {speech.speakingId === message.id && (
+                            <button
+                              type="button"
+                              onClick={speech.stop}
+                              aria-label={uiText.stopListen}
+                              title={uiText.stopListen}
+                              className="flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-text-subtle transition-colors hover:bg-white/10"
+                            >
+                              <StopIcon />
+                              <span>{uiText.stopListen}</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMessageFeedback(message.id, "like")}
+                        aria-label={uiText.like}
+                        aria-pressed={message.feedback === "like"}
+                        title={uiText.like}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${message.feedback === "like" ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
                       >
-                        {speech.speakingId === message.id ? <SpeakerWaveIcon /> : <SpeakerIcon />}
-                        <span>{speech.speakingId === message.id ? uiText.stopListen : uiText.listen}</span>
+                        <ThumbUpIcon />
                       </button>
-
+                      <button
+                        type="button"
+                        onClick={() => setMessageFeedback(message.id, "dislike")}
+                        aria-label={uiText.dislike}
+                        aria-pressed={message.feedback === "dislike"}
+                        title={uiText.dislike}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${message.feedback === "dislike" ? "bg-red-400/15 text-red-300" : "text-text-subtle hover:bg-white/10"}`}
+                      >
+                        <ThumbDownIcon />
+                      </button>
                       {speech.status === "unsupported-language" && speech.requestedLanguage === speechLang && (
-                        <span className="text-[10px] text-red-400">
+                        <span className="basis-full px-2 text-[10px] text-red-400">
                           {uiText.voiceNotInstalled}
                         </span>
                       )}
@@ -546,17 +584,10 @@ export default function ChatScreen() {
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           <div className="relative">
-            {liveVoicePreview && (
-              <div aria-hidden="true" dir="auto" className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-sm leading-6">
-                <span className="text-text">{draft}</span>
-                {draft.trim() && <span className="text-text/55"> </span>}
-                <span className="text-text/55">{voicePreview}</span>
-              </div>
-            )}
             <textarea
               ref={inputRef}
               value={displayedDraft}
-              readOnly={liveVoicePreview}
+              readOnly={voiceBusy}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
               onKeyUp={handleKeyUp}
@@ -564,8 +595,10 @@ export default function ChatScreen() {
               dir="auto"
               enterKeyHint="send"
               placeholder={placeholder}
+              aria-label={placeholder}
+              aria-live={liveVoicePreview ? "polite" : "off"}
               style={{ outline: "none", boxShadow: "none" }}
-              className={`relative block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 placeholder:text-text-subtle ${liveVoicePreview ? "text-transparent caret-primary" : "text-text"}`}
+              className="relative block max-h-40 w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-text placeholder:text-text-subtle"
             />
           </div>
 
@@ -595,5 +628,9 @@ function BackIcon() { return (<svg {...iconProps()}><path d="M5 12h14" /><path d
 function DownIcon() { return (<svg {...iconProps()}><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>); }
 function SpeakerIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>); }
 function SpeakerWaveIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /><line x1="1" y1="1" x2="23" y2="23" /></svg>); }
+function PauseIcon() { return (<svg {...iconProps()}><path d="M8 5v14" /><path d="M16 5v14" /></svg>); }
+function PlayIcon() { return (<svg {...iconProps()}><path d="m8 5 11 7-11 7z" /></svg>); }
+function ThumbUpIcon() { return (<svg {...iconProps()}><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" /><path d="M7 10 11 3a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2l-1.5 8a2 2 0 0 1-2 2H7" /></svg>); }
+function ThumbDownIcon() { return (<svg {...iconProps()}><path d="M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2z" /><path d="m7 14 4 7a2 2 0 0 0 2-2v-4h5a2 2 0 0 0 2-2l-1.5-8a2 2 0 0 0-2-2H7" /></svg>); }
 
 // end of ChatScreen.tsx
