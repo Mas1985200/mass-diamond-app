@@ -16,6 +16,7 @@ export interface VoiceInputOptions {
 
 export interface VoiceInput {
   readonly supported: boolean;
+  readonly livePreviewSupported: boolean;
   readonly state: VoiceState;
   readonly error: VoiceErrorCode | null;
   readonly seconds: number;
@@ -133,6 +134,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const [error, setError] = useState<VoiceErrorCode | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [canRetry, setCanRetry] = useState(false);
+  const [livePreviewSupported, setLivePreviewSupported] = useState(false);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const liveRecognitionRef = useRef<LiveSpeechRecognition | null>(null);
@@ -161,9 +163,9 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
   // Browser speech recognition is used only for the faint, live preview.
   // The final text always comes from the server transcription pipeline.
-  const startLivePreview = useCallback((session: number): void => {
+  const startLivePreview = useCallback((session: number): boolean => {
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    if (!Recognition) return;
+    if (!Recognition) { setLivePreviewSupported(false); return false; }
 
     const languageMap: Record<string, string> = {
       fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN",
@@ -198,6 +200,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         // Live preview is best-effort; the independent recorder remains active.
         if (["not-allowed", "service-not-allowed", "language-not-supported", "network", "aborted"].includes(event.error ?? "")) {
           previewUnavailable = true;
+          setLivePreviewSupported(false);
           onInterimTextRef.current?.("");
         }
       };
@@ -207,8 +210,12 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       };
       liveRecognitionRef.current = recognition;
       recognition.start();
+      setLivePreviewSupported(true);
+      return true;
     } catch {
       liveRecognitionRef.current = null;
+      setLivePreviewSupported(false);
+      return false;
     }
   }, []);
 
@@ -428,6 +435,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     if (recorder && recorder.state !== "inactive") recorder.stop();
     release(); chunksRef.current = []; keepPending(null); busyRef.current = false; setState("idle"); setSeconds(0);
     if (onInterimTextRef.current) onInterimTextRef.current("");
+    setLivePreviewSupported(false);
   }, [keepPending, release, stopLivePreview]);
 
   const clearError = useCallback(() => setError(null), []);
@@ -445,5 +453,5 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     };
   }, [release, stopLivePreview]);
 
-  return { supported: isVoiceSupported(), state, error, seconds, canRetry, start, stop, cancel, retry, clearError };
+  return { supported: isVoiceSupported(), livePreviewSupported, state, error, seconds, canRetry, start, stop, cancel, retry, clearError };
 }
