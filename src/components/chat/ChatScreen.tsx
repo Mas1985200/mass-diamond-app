@@ -53,25 +53,25 @@ const CHAT_UI_TEXT = {
     placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
     photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس.` },
     cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی", listen: "شنیدن", pauseListen: "مکث", resumeListen: "ادامه", stopListen: "توقف", like: "مفید بود", dislike: "مفید نبود",
-    voiceNotInstalled: "صدای فارسی در دستگاه شما نصب نیست.",
+    voiceNotInstalled: "صدای این زبان روی دستگاه شما نصب نیست.",
   },
   en: {
     placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
     photoError: { unsupported: "Only images are supported.", unreadable: "Photo could not be read.", limit: `Max ${MAX_PHOTOS} photos.` },
     cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice", listen: "Listen", pauseListen: "Pause", resumeListen: "Resume", stopListen: "Stop", like: "Helpful", dislike: "Not helpful",
-    voiceNotInstalled: "Persian voice is not installed on this device.",
+    voiceNotInstalled: "A voice for this language is not installed on this device.",
   },
   zh: {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
     cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
-    voiceNotInstalled: "此设备未安装波斯语语音。",
+    voiceNotInstalled: "此设备未安装此语言的语音。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
     photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
     cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", pauseListen: "रोकें", resumeListen: "जारी रखें", stopListen: "बंद करें", like: "उपयोगी", dislike: "उपयोगी नहीं",
-    voiceNotInstalled: "फ़ारसी आवाज़ इस डिवाइस पर स्थापित नहीं है।",
+    voiceNotInstalled: "इस डिवाइस पर इस भाषा की आवाज़ इंस्टॉल नहीं है।",
   }
 };
 
@@ -83,11 +83,22 @@ function detectLanguageFromText(text: string): LanguageCode | null {
   return null;
 }
 
-function getSpeechLang(text: string): string {
-  const persianChars = (text.match(/[\u0600-\u06FF]/g) || []).length;
-  const latinChars = (text.match(/[a-zA-Z]/g) || []).length;
-  if (persianChars > latinChars) return "fa-IR";
-  return "en-US";
+function getSpeechLang(text: string, fallbackLanguage: LanguageCode): string {
+  const persianScript = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC]/.test(text);
+  const arabicScript = /[\u0600-\u06FF]/.test(text);
+  if (/[\u4E00-\u9FFF]/.test(text)) return "zh-CN";
+  if (/[\u0900-\u097F]/.test(text)) return "hi-IN";
+  if (/[\u0400-\u04FF]/.test(text)) return "ru-RU";
+  if (persianScript || (arabicScript && fallbackLanguage === "fa")) return "fa-IR";
+  if (arabicScript && fallbackLanguage === "ar") return "ar-SA";
+
+  const languageMap: Record<LanguageCode, string> = {
+    fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN",
+    ar: "ar-SA", tr: "tr-TR", fr: "fr-FR", de: "de-DE",
+    es: "es-ES", ru: "ru-RU", nl: "nl-NL", ja: "ja-JP",
+    ko: "ko-KR",
+  };
+  return languageMap[fallbackLanguage] ?? "en-US";
 }
 
 interface PickedAnswers { readonly messageId: string; readonly answers: readonly (string | null)[]; }
@@ -484,7 +495,7 @@ export default function ChatScreen() {
               );
               const initialImages = precedingImageMessage?.imageData;
               const textOnly = parts.filter((p): p is { kind: "text"; text: string } => p.kind === "text").map(p => p.text).join(" ");
-              const speechLang = getSpeechLang(textOnly);
+              const speechLang = getSpeechLang(textOnly, language);
 
               return (
                 <li key={message.id} className="w-full">
