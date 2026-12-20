@@ -43,14 +43,14 @@ export const FIND_PLACE_TOOL: ToolDefinition = {
   function: {
     name: "find_place",
     description:
-      "Look up a place on the map. Use it ONLY when the user names a specific place or address to locate, or asks for nearby places of a category (near-me). Never use it for questions about the conversation itself, such as 'where were we' or 'کجا بودیم' (these mean 'what were we talking about'); answer those from the conversation history instead. The app shows the map card first. If the user asks about SEVERAL places in one message (for example one per line, or joined with 'و' or commas), make exactly ONE call with intent specific_place and put every place in the places list, in the order asked (up to 8). Never look up only the first place and never promise to look at the others later. Write no text before the call; the app writes every answer itself. For a specific place, first use your own knowledge to work out exactly which place the user means, then fill in country_code, local_name, display_name, region, description and approx_lat/approx_lon whenever you are sure of them; the app uses them to find and verify the right place on the map and to write the card in the user's language.",
+      "Look up a place on the map. Use it ONLY when the user names a specific place or address to locate, or asks for nearby places of a category (near-me). Never use it for questions about the conversation itself, such as 'where were we' or 'کجا بودیم' (these mean 'what were we talking about'); answer those from the conversation history instead. The app shows the map card first. If the user asks about SEVERAL places in one message (for example one per line, or joined with 'و' or commas), make exactly ONE call with intent specific_place and put every place in the places list, in the order asked (up to 8). Never look up only the first place and never promise to look at the others later. Write no text before the call; the app writes every answer itself. For a specific place, preserve the place name exactly as the user wrote it when possible, including Persian/local script; do not force an English translation or transliteration. Add a city, province/region or country to the query only when the user stated it or the context makes it certain. Never choose the world's most famous namesake merely because a short name is ambiguous. If multiple materially different places remain plausible and the context does not resolve them, ask one short clarification instead of guessing. Fill country_code, local_name, display_name, region and description only when supported by the user's wording or reliable context. Do not invent approximate coordinates; leave coordinate hints out and let the map geocoder determine the pin.",
     parameters: {
       type: "object",
       properties: {
         query: {
           type: "string",
           description:
-            "ONE place only. specific_place: the full, well-known name of the place in English (or its best-known international spelling) together with its type and its city or country, with any spelling mistakes of the user corrected, for example 'Lake Chitgar, Tehran, Iran' instead of just 'Chitgar'. If the user gives only a short or ambiguous name and no region, choose the most famous place in the world that has that name. Never add details you are unsure of. nearby_search: English category word (pharmacy, restaurant).",
+            "ONE place only. specific_place: the place name in the user's original language/script, with spelling corrected only when the intended name is clear. Preserve Persian and other local-language names; do not translate names into English just to search. Add the user's stated city/region/country when available. If a short name could refer to multiple places, do not pick a famous namesake; ask for the missing region when needed. nearby_search: a concise category such as pharmacy or restaurant.",
         },
         intent: {
           type: "string",
@@ -86,12 +86,12 @@ export const FIND_PLACE_TOOL: ToolDefinition = {
         approx_lat: {
           type: "number",
           description:
-            "ONE specific place only. Approximate latitude of the place in decimal degrees, from your own knowledge. Give it only for well-known places when you are fairly sure it is within about 20 km. Never guess.",
+            "ONE specific place only. Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
         },
         approx_lon: {
           type: "number",
           description:
-            "ONE specific place only. Approximate longitude of the place in decimal degrees, from your own knowledge. Give it only together with approx_lat and under the same condition.",
+            "ONE specific place only. Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
         },
         places: {
           type: "array",
@@ -103,7 +103,7 @@ export const FIND_PLACE_TOOL: ToolDefinition = {
               query: {
                 type: "string",
                 description:
-                  "The full, well-known name of this place in English (or its best-known international spelling) together with its type and its city or country, with spelling mistakes corrected.",
+                  "The place name in the user's original language/script, preserving local spelling. Add only a city/region/country stated by the user or certain from context. Never guess a famous namesake for an ambiguous short name.",
               },
               country_code: {
                 type: "string",
@@ -133,12 +133,12 @@ export const FIND_PLACE_TOOL: ToolDefinition = {
               approx_lat: {
                 type: "number",
                 description:
-                  "Approximate latitude of this place in decimal degrees, from your own knowledge, only when you are fairly sure it is within about 20 km. Never guess.",
+                  "Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
               },
               approx_lon: {
                 type: "number",
                 description:
-                  "Approximate longitude of this place in decimal degrees, only together with approx_lat and under the same condition.",
+                  "Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
               },
             },
             required: ["query"],
