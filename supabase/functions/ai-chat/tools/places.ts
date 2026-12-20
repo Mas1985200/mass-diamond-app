@@ -2,11 +2,10 @@
 // find_place tool: specific places and near-me search.
 // For a specific place the server writes the short answer itself from the
 // map and Wikipedia data, so the model cannot add invented details.
-// The model says which place it means (names in several languages, country,
-// approximate coordinates from its own knowledge); the server only verifies it:
-// a result is trusted when it lies near the model's coordinates, or when
-// Wikipedia confirms it, and a result in another country than the one the
-// model named is dropped. When the model gives no country code, the country is
+// The model supplies the original place name and contextual hints only.
+// Model-generated coordinates are ignored; the server resolves pins from
+// geocoding/Wikipedia data and verifies any stated country. When the model
+// gives no country code, the country is
 // read from the end of the search text ("name, city, country"). When the main
 // map service refuses our requests the lookup moves to Photon. When the
 // model's own hints turn out to be wrong, the place is looked up again by name
@@ -141,18 +140,6 @@ function kmApart(
     Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
 
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-function toCoordinate(value: unknown): number {
-  if (typeof value === "number") {
-    return value;
-  }
-
-  if (typeof value === "string" && value.trim().length > 0) {
-    return Number(value);
-  }
-
-  return Number.NaN;
 }
 
 function readHints(args: Record<string, unknown>): PlaceHints {
