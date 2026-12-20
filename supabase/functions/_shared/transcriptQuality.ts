@@ -1,5 +1,5 @@
 const PROTECTED_TOKEN_PATTERN =
-  /https?:\\/\\/[^\\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}|[A-Za-z][A-Za-z0-9._+-]*|[0-9\\u06F0-\\u06F9]+(?:[.,:/-][0-9\\u06F0-\\u06F9]+)*/gu;
+  /https?:\/\/[^\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|[A-Za-z][A-Za-z0-9._+-]*|[0-9\u06F0-\u06F9]+(?:[.,:/-][0-9\u06F0-\u06F9]+)*/gu;
 
 function protectedTokens(text: string): string[] {
   return text.match(PROTECTED_TOKEN_PATTERN) ?? [];
