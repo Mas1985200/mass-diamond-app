@@ -19,7 +19,7 @@ export function splitSpeechText(rawText: string, maxChars = 220): string[] {
   if (!text) return [];
 
   const limit = Number.isFinite(maxChars) ? Math.max(1, Math.floor(maxChars)) : 220;
-  const sentences = text.match(/[^.!?؟。！？]+[.!?؟。！？]?/gu) ?? [text];
+  const sentences = text.split(/(?<=[.!?؟。！？])\\s+/u);
   const chunks: string[] = [];
   let current = "";
 
