@@ -190,16 +190,20 @@ test("Whisper detects Persian even when the app interface language is English", 
   assert.equal(lastSpeechPrompt, "");
 });
 
-test("conversation context is passed to the Persian transcription prompt", async () => {
+test("conversation context reaches Persian correction without forcing Whisper's language", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
   const answer = await send({
     user: "user-context",
     context: "دربارهٔ پروژه ماس دایموند و نام Mass Diamond صحبت می‌کنیم.",
   });
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
 
   assert.equal(answer.status, 200);
-  assert.match(lastSpeechPrompt, /ماس دایموند/);
-  assert.match(lastSpeechPrompt, /Mass Diamond/);
-  assert.match(lastSpeechPrompt, /آن را به متن اضافه نکن/);
+  assert.equal(lastSpeechLanguage, null);
+  assert.equal(lastSpeechPrompt, "");
+  const messages = lastFixRequest?.messages as Array<{ role: string; content: string }>;
+  assert.match(messages[1]?.content ?? "", /ماس دایموند/);
+  assert.match(messages[1]?.content ?? "", /Mass Diamond/);
 });
 
 test("Persian correction is deterministic and keeps the spoken wording conservative", async () => {
