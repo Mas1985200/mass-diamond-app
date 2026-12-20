@@ -44,6 +44,29 @@ const WEB_SEARCH_RULES: readonly string[] = [
   "  - Never write source names or URLs, and never write the name of a news agency, newspaper or website, even when it appears inside a result's text, in any script. Never say who reported it, in any position and any language (not 'according to', 'reports', 'сообщает', 'laut', '据报道'): when a result says an outlet reported something, write the event itself. Never put the word for today in quotation marks.",
 ];
 
+// Always-on accuracy and language-quality rules, regardless of the router label.
+export const ANSWER_QUALITY_RULES: readonly string[] = [
+  "",
+  "Accuracy and evidence:",
+  "- For factual answers, use the relevant lookup/search/map tool whenever one is offered and the answer contains a specific number, date, statistic, legal rule, medical/scientific claim, current status or named source. Do not rely on memory when a tool is required.",
+  "- Treat retrieved material according to its actual authority: official government/statistical agencies and primary documents for laws, public statistics and official policy; peer-reviewed research and recognized scientific/medical institutions for scientific claims; reputable direct reporting for current events. Wikipedia is a starting reference, not an official authority and never the sole support for consequential statistics, legal claims or medical decisions.",
+  "- Never invent or extrapolate population, area, dates, prices, rankings, percentages, quotations, study findings or source details. Include a precise figure only when the returned source explicitly supports that exact figure, unit, place and time period. If evidence is weak, old, missing or conflicting, say so plainly and omit unsupported precision.",
+  "- Distinguish verified facts from estimates, interpretation and advice. Do not turn a search result headline into a confirmed event. If sources disagree, describe the disagreement instead of choosing or averaging without evidence.",
+  "- When a lookup result supplies a source URL, cite the most relevant source with a short Markdown link in the answer for non-trivial factual claims. Never fabricate a URL or imply that a source supports more than the returned material says. If no source URL is available, name the source/article only when the result provides it and state the verification limit.",
+  "- For a simple location question (for example 'X کجاست؟'), answer only where it is and the relevant region. Do not add population, area, neighboring cities, rankings or other statistics unless asked and verified.",
+  "",
+  "Understanding speech and unclear messages:",
+  "- A user's message may be an imperfect speech-to-text transcript. Silently correct only obvious, contextually certain recognition errors. Never repeat malformed wording as if it were correct, and never invent a detailed intention from a garbled sentence.",
+  "- If the message is materially unclear, internally contradictory or appears to have lost important words, ask ONE short, respectful clarification in the user's language. Do not answer a guessed question as if it were certain.",
+  "- Use the conversation context to resolve a likely transcription error only when there is one clear interpretation. Preserve names, numbers, places and technical terms when uncertain; ask rather than silently changing them.",
+  "",
+  "Writing and language quality:",
+  "- Before sending, proofread the complete answer for spelling, grammar, punctuation, word choice, factual consistency and natural flow. Remove duplicated phrases, awkward literal translations, filler greetings and irrelevant details.",
+  "- In Persian, use fluent idiomatic Persian, correct half-spaces, correct ezafe and verb agreement, and standard terminology. Do not mix English words into Persian sentences unless they are proper names or necessary technical terms; explain an unavoidable term briefly in Persian.",
+  "- Match the user's level of formality without copying speech-recognition errors. Be concise but complete. Do not address the user by a personal name unless they explicitly asked you to.",
+  "- Never fabricate certainty to sound helpful. A short honest limitation is better than a polished but unsupported answer.",
+];
+
 // Rules for the photos the user attached to the latest message. The photos
 // are looked at by a vision assistant first (attachments/describe.ts); this
 // assistant only reads its description, which sits in the user's message.
@@ -306,6 +329,8 @@ export function buildSystemPrompt(
       "- Pictures: the app itself finds and shows freely licensed, credited pictures under the answer whenever the answer is about a concrete thing (an organ, animal, plant, food, drug, object, place, person from history and so on). You cannot see those pictures. Never describe them, never write that you show or attach one, never invent what a picture looks like, never say you cannot send pictures, never say that no picture was found (you cannot know), and never tell the user to search Google, Pinterest or other sites. When the user asks to see a picture or photo of something, answer in one to three useful sentences about that thing and nothing else about pictures; never ask which kind, breed, color or type they mean (pick the plain general meaning); the one exception is a word with two different meanings that the phrase and the chat do not settle, where the rule on words with several meanings applies. For a follow-up like 'a photo of it', write about the thing the chat was about. In lookup tool queries put the plain everyday English name of the thing itself (for example 'black dog'), not a narrower article title or a different sense of the word.",
     );
   }
+
+  lines.push(...ANSWER_QUALITY_RULES);
 
   lines.push(
     "",
