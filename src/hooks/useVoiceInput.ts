@@ -33,7 +33,7 @@ const MIN_AUDIO_BYTES = 800;
 const AUDIO_BITS_PER_SECOND = 48_000; // Mono speech bitrate keeps 5-minute recordings within the server upload limit.
 const MAX_CONTEXT_SEND_CHARS = 1000;
 const ATTEMPT_TIMEOUT_MS = 45_000;
-const CLOUD_PREVIEW_INTERVAL_MS = 8_000; // Stay below the transcribe function's 15-requests/minute default limit.
+const CLOUD_PREVIEW_INTERVAL_MS = 5_000; // About 12 requests/minute, leaving headroom below the transcribe limit.
 
 const MIME_CANDIDATES: readonly string[] = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
@@ -167,7 +167,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   });
 
 
-  // Persian live preview records independent 8-second audio segments and sends
+  // Persian live preview records independent 5-second audio segments and sends
   // each segment to Whisper's automatic language detection. This avoids the
   // browser's Persian-only SpeechRecognition mode and avoids repeatedly
   // uploading the entire growing recording.
@@ -183,7 +183,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     let processingSegments = false;
 
     // Keep segments in recording order. A slow Whisper request must not cause
-    // the next 8-second segment to be silently discarded.
+    // the next 5-second segment to be silently discarded.
     const processSegments = async (): Promise<void> => {
       if (processingSegments) return;
       processingSegments = true;
@@ -214,7 +214,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
             if (session !== sessionRef.current || !isRecordingRef.current) continue;
             if (result.kind === "reply" && result.reply.ok && result.reply.text) {
-              const detectedLanguage = /[\\u0600-\\u06FF]/.test(result.reply.text) ? "fa" : "en";
+              const detectedLanguage = /[\u0600-\u06FF]/.test(result.reply.text) ? "fa" : "en";
               previewSegments.push(normalizeTranscript(result.reply.text, detectedLanguage));
               onInterimTextRef.current?.(previewSegments.join(" ").slice(-4000));
             }
