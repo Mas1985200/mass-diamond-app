@@ -1,7 +1,7 @@
 // src/hooks/useSpeechSynthesis.ts
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanTextForSpeech, splitSpeechText } from "../features/voice/speechText";
-export { cleanTextForSpeech } from "../features/voice/speechText";
+export { cleanTextForSpeech };
 
 export type SpeechStatus =
   | "loading-voices"
