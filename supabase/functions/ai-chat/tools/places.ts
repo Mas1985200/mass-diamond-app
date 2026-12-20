@@ -174,23 +174,14 @@ function readHints(args: Record<string, unknown>): PlaceHints {
     typeof args.description === "string"
       ? args.description.trim().slice(0, 300)
       : "";
-  const lat = toCoordinate(args.approx_lat);
-  const lon = toCoordinate(args.approx_lon);
-
-  const hasApprox =
-    Number.isFinite(lat) &&
-    Number.isFinite(lon) &&
-    Math.abs(lat) <= 90 &&
-    Math.abs(lon) <= 180 &&
-    !(lat === 0 && lon === 0);
-
+  // Coordinates supplied by the language model are deliberately ignored.
+  // A guessed pin can bias geocoding toward a different place with the same name.
   return {
     ...(/^[a-z]{2}$/.test(code) ? { countryCode: code } : {}),
     ...(local ? { localName: local } : {}),
     ...(display ? { displayName: display } : {}),
     ...(region ? { region } : {}),
     ...(description ? { description } : {}),
-    ...(hasApprox ? { approx: { lat, lon } } : {}),
   };
 }
 
