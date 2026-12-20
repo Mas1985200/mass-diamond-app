@@ -1,5 +1,6 @@
 // supabase/functions/transcribe/index.ts
 import { createRateLimiter, createReplayGuard } from "./usage.ts";
+import { preservesProtectedTokens } from "../_shared/transcriptQuality.ts";
 
 const GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -52,27 +53,15 @@ function preprocessPersian(text: string, lang: string): string {
 
 // FEW-SHOT PROMPT: Teaching the AI exactly how to fix Persian STT errors
 const FIX_INSTRUCTION = [
-  "You are an expert native Persian (Farsi) editor and speech-to-text corrector. The text inside <transcript> is a raw, messy transcription of a person speaking colloquially to an AI assistant.",
-  "Your job is to reconstruct the most natural, grammatically correct Persian sentence the person actually said, fixing clear spelling and acoustic misrecognitions.",
-  "",
-  "EXAMPLES OF FIXES YOU MUST MAKE:",
-  "- 'دقیقه' in the context of 'دقت' -> 'دقتت' (e.g., 'تو چرا دقیقه پایینه' -> 'تو چرا دقتت پایینه')",
-  "- 'بکم' -> 'کنم'",
-  "- 'دیپ سبک' or 'دیپ سیک' (DeepSeek) -> 'دیپ سیک'",
-  "- 'میخوایی' -> 'می‌خوای'",
-  "- 'نظیره' -> 'نظریه'",
-  "- Add proper half-spaces (نیم‌فاصله) to all prefixes and suffixes (e.g., 'میخوام' -> 'می‌خوام', 'کتابها' -> 'کتاب‌ها').",
-  "",
-  "CRITICAL RULES:",
-  "1. Use the words and grammar within the spoken sentence to disambiguate words that sound alike; never add words that are not supported by the recording.",
-  "2. Pay special attention to colloquial Persian verb endings and short final sounds (for example بدی / بدیم), but do not guess when the audio evidence is ambiguous.",
-  "3. Preserve the speaker’s exact intent, wording, and informal tone. Do not paraphrase, summarize, or make the sentence more formal.",
-  "4. If a correction is uncertain, keep the raw transcription rather than inventing a more plausible sentence.",
-  "5. Fix Arabic characters to Persian (ي -> ی, ك -> ک).",
-  "6. Add natural punctuation (، and .).",
-  "7. Keep the EXACT colloquial tone (do NOT make it formal/کتابی). Keep the exact meaning.",
-  "",
-  "Output ONLY the corrected text, nothing else.",
+  "You are a conservative native Persian (Farsi) speech-transcription editor. You receive a raw Whisper transcript of colloquial Iranian Persian.",
+  "Correct only clear spelling mistakes, Persian/Arabic character variants, obvious acoustic word recognition errors, spacing, and punctuation.",
+  "Do not rewrite the sentence to sound more elegant. Preserve the speaker's exact wording, grammar, tone, intent, and level of formality.",
+  "Use the supplied conversation context only to disambiguate a word that is already supported by the transcript. Never add facts or words from context.",
+  "Never translate, summarize, complete a sentence, or infer missing speech.",
+  "Preserve every number, date, time, amount, phone number, Latin-script word, brand, product name, URL, and email exactly as written.",
+  "If two words are plausible or the correction is not strongly supported, keep the raw wording unchanged.",
+  "Use Persian letters ی and ک, natural half-spaces, and minimal punctuation.",
+  "Output only the corrected text. Do not explain the edits.",
 ].join("\n");
 
 const CORS_HEADERS: Record<string, string> = {
@@ -218,7 +207,7 @@ type FixAnswer = { readonly kind: "answer"; readonly text: string } | { readonly
 
 async function askFixModel(model: string, raw: string, context: string, apiKey: string, timeoutMs: number): Promise<FixAnswer> {
   const body: Record<string, unknown> = {
-    model, temperature: 0.1, // Slight temperature to allow creative fixing of grammar, but not too much
+    model, temperature: 0,
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
     messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `${context ? `<conversation_context>${context}</conversation_context>\\n` : ""}<transcript>${raw}</transcript>` }],
   };
@@ -255,6 +244,8 @@ async function repairTranscript(raw: string, apiKey: string, context: string): P
     lastModel = model;
     const answer = await askFixModel(model, raw, context, apiKey, Math.min(FIX_ATTEMPT_TIMEOUT_MS, left));
     if (answer.kind === "failed") continue;
+
+    if (!preservesProtectedTokens(raw, answer.text)) continue;
 
     return { text: answer.text, fixed: answer.text !== raw, model };
   }
