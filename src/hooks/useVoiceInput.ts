@@ -148,7 +148,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const abortRef = useRef<AbortController | null>(null);
   const cloudPreviewTimerRef = useRef<number | null>(null);
   const cloudPreviewAbortRef = useRef<AbortController | null>(null);
-  const cloudPreviewInFlightRef = useRef(false);
   const cloudPreviewRecorderRef = useRef<MediaRecorder | null>(null);
   const cloudPreviewChunksRef = useRef<Blob[]>([]);
   const cloudPreviewActiveRef = useRef(false);
@@ -179,37 +178,69 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     if (!url || !anonKey || !stream) return false;
 
     cloudPreviewActiveRef.current = true;
+    const pendingSegments: Blob[] = [];
+    const previewSegments: string[] = [];
+    let processingSegments = false;
 
-    const sendSegment = async (blob: Blob): Promise<void> => {
-      if (cloudPreviewInFlightRef.current || session !== sessionRef.current || !isRecordingRef.current) return;
-      cloudPreviewInFlightRef.current = true;
+    // Keep segments in recording order. A slow Whisper request must not cause
+    // the next 8-second segment to be silently discarded.
+    const processSegments = async (): Promise<void> => {
+      if (processingSegments) return;
+      processingSegments = true;
       try {
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        if (!token || session !== sessionRef.current || !isRecordingRef.current) return;
+        while (
+          pendingSegments.length > 0 &&
+          cloudPreviewActiveRef.current &&
+          session === sessionRef.current &&
+          isRecordingRef.current
+        ) {
+          const blob = pendingSegments.shift();
+          if (!blob) continue;
+          try {
+            const { data } = await supabase.auth.getSession();
+            const token = data.session?.access_token;
+            if (!token || session !== sessionRef.current || !isRecordingRef.current) continue;
 
-        const result = await sendOnce(
-          url,
-          anonKey,
-          token,
-          blob,
-          newRequestId(),
-          languageRef.current || "fa",
-          "",
-          cloudPreviewAbortRef,
-        );
+            const result = await sendOnce(
+              url,
+              anonKey,
+              token,
+              blob,
+              newRequestId(),
+              languageRef.current || "fa",
+              "",
+              cloudPreviewAbortRef,
+            );
 
-        if (session !== sessionRef.current || !isRecordingRef.current) return;
-        if (result.kind === "reply" && result.reply.ok && result.reply.text) {
-          const detectedLanguage = /[\\u0600-\\u06FF]/.test(result.reply.text) ? "fa" : "en";
-          onInterimTextRef.current?.(normalizeTranscript(result.reply.text, detectedLanguage));
+            if (session !== sessionRef.current || !isRecordingRef.current) continue;
+            if (result.kind === "reply" && result.reply.ok && result.reply.text) {
+              const detectedLanguage = /[\\u0600-\\u06FF]/.test(result.reply.text) ? "fa" : "en";
+              previewSegments.push(normalizeTranscript(result.reply.text, detectedLanguage));
+              onInterimTextRef.current?.(previewSegments.join(" ").slice(-4000));
+            }
+          } catch {
+            // Live preview is best-effort. Final transcription remains authoritative.
+          } finally {
+            cloudPreviewAbortRef.current = null;
+          }
         }
-      } catch {
-        // Live preview is best-effort. Final transcription remains authoritative.
       } finally {
-        cloudPreviewInFlightRef.current = false;
-        cloudPreviewAbortRef.current = null;
+        processingSegments = false;
+        if (
+          pendingSegments.length > 0 &&
+          cloudPreviewActiveRef.current &&
+          session === sessionRef.current &&
+          isRecordingRef.current
+        ) {
+          void processSegments();
+        }
       }
+    };
+
+    const sendSegment = (blob: Blob): void => {
+      if (session !== sessionRef.current || !isRecordingRef.current) return;
+      pendingSegments.push(blob);
+      void processSegments();
     };
 
     const startSegment = (): void => {
@@ -332,7 +363,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     cloudPreviewChunksRef.current = [];
     cloudPreviewAbortRef.current?.abort();
     cloudPreviewAbortRef.current = null;
-    cloudPreviewInFlightRef.current = false;
     const recognition = liveRecognitionRef.current;
     liveRecognitionRef.current = null;
     if (!recognition) return;
