@@ -265,7 +265,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         const startedAt = Date.now();
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
           if (isOffline()) { code = "network"; serviceSaidRetry = true; break; }
-          const result = await sendOnce(url, anonKey, token, blob, requestId, "auto", context, abortRef);
+          const result = await sendOnce(url, anonKey, token, blob, requestId, languageRef.current, context, abortRef);
           if (session !== sessionRef.current) return;
           let retryable = false;
           if (result.kind === "network") { code = "network"; retryable = true; }
