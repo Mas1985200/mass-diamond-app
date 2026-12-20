@@ -44,7 +44,7 @@ import {
   type WikiPlaceHit,
 } from "./wiki.ts";
 import { isNominatimBlocked } from "./nominatim-gate.ts";
-import { namesDisagree } from "./places-name.ts";
+import { namesDisagree, placeTitleMatchesQuery } from "./places-name.ts";
 
 const ABOUT_MAX_CHARS = 400;
 const AMBIGUOUS_IMPORTANCE = 0.55;
@@ -142,34 +142,11 @@ function kmApart(
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function readHints(args: Record<string, unknown>): PlaceHints {
-  const code =
-    typeof args.country_code === "string"
-      ? args.country_code.trim().toLowerCase()
-      : "";
-  const local =
-    typeof args.local_name === "string"
-      ? args.local_name.trim().slice(0, 120)
-      : "";
-  const display =
-    typeof args.display_name === "string"
-      ? args.display_name.trim().slice(0, 80)
-      : "";
-  const region =
-    typeof args.region === "string" ? args.region.trim().slice(0, 120) : "";
-  const description =
-    typeof args.description === "string"
-      ? args.description.trim().slice(0, 300)
-      : "";
-  // Coordinates supplied by the language model are deliberately ignored.
-  // A guessed pin can bias geocoding toward a different place with the same name.
-  return {
-    ...(/^[a-z]{2}$/.test(code) ? { countryCode: code } : {}),
-    ...(local ? { localName: local } : {}),
-    ...(display ? { displayName: display } : {}),
-    ...(region ? { region } : {}),
-    ...(description ? { description } : {}),
-  };
+function readHints(_args: Record<string, unknown>): PlaceHints {
+  // Never trust model-inferred location metadata. In particular, a guessed
+  // region can silently redirect a Persian place name to a different city.
+  // Country hints are inferred only from the user's actual query text.
+  return {};
 }
 
 // Keeps only the names and the country. Used when the model's coordinates,
@@ -730,30 +707,6 @@ function nameTokens(text: string): string[] {
     .filter((token) => token.length >= 2);
 }
 
-// Used when no coordinates are available to judge a Wikipedia page: enough
-// words of the searched name must appear in the page title. Names of one or
-// two words need all their words; longer names need half of them.
-function relatesToName(title: string, name: string): boolean {
-  const wanted = nameTokens(name);
-
-  if (wanted.length === 0) {
-    return false;
-  }
-
-  const available = nameTokens(title);
-  const matched = wanted.filter((word) =>
-    available.some(
-      (candidate) =>
-        candidate === word || (word.length >= 3 && candidate.includes(word)),
-    ),
-  );
-
-  const needed =
-    wanted.length <= 2 ? wanted.length : Math.ceil(wanted.length / 2);
-
-  return matched.length >= needed;
-}
-
 function uniqueTexts(values: readonly string[]): string[] {
   const unique: string[] = [];
 
@@ -812,7 +765,7 @@ function pickWikiHit(
     );
   }
 
-  return hits.find((hit) => relatesToName(hit.title, searched)) ?? null;
+  return hits.find((hit) => placeTitleMatchesQuery(hit.title, searched)) ?? null;
 }
 
 // Asks Wikipedia which place a name most likely means. The name is searched
