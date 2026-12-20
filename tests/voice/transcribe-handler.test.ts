@@ -34,6 +34,8 @@ globals.Deno = {
 let speechMode: "ok" | "down" = "ok";
 let speechCalls = 0;
 let lastSpeechPrompt = "";
+let lastFixRequest: Record<string, unknown> | null = null;
+let fixResponseText = "سلام دنیا.";
 
 const realFetch = globalThis.fetch;
 const realLog = console.log;
@@ -50,6 +52,11 @@ globalThis.fetch = (async (
     const user = header.replace(/^Bearer\s+/i, "");
 
     return Response.json({ id: user });
+  }
+
+  if (url.includes("/chat/completions")) {
+    lastFixRequest = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return Response.json({ choices: [{ message: { content: fixResponseText } }] });
   }
 
   if (url.includes("/audio/transcriptions")) {
@@ -180,6 +187,20 @@ test("conversation context is passed to the Persian transcription prompt", async
   assert.match(lastSpeechPrompt, /ماس دایموند/);
   assert.match(lastSpeechPrompt, /Mass Diamond/);
   assert.match(lastSpeechPrompt, /آن را به متن اضافه نکن/);
+});
+
+test("Persian correction is deterministic and keeps the spoken wording conservative", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
+  fixResponseText = "سلام دنیا.";
+  const answer = await send({ user: "user-fix" });
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
+
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.text, "سلام دنیا.");
+  assert.equal(lastFixRequest?.temperature, 0);
+  const messages = lastFixRequest?.messages as Array<{ role: string; content: string }>;
+  assert.match(messages[0]?.content ?? "", /Preserve every number/);
+  assert.match(messages[0]?.content ?? "", /keep the raw wording unchanged/);
 });
 
 test("a recording over the size limit is refused before any work", async () => {
