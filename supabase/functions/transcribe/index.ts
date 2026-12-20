@@ -13,7 +13,7 @@ const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 const MIN_AUDIO_BYTES = 800;
 const AUTH_TIMEOUT_MS = 6_000;
 const TRANSCRIBE_TIMEOUT_MS = 25_000;
-const LANGUAGE_PATTERN = /^[a-z]{2,3}$/;
+const LANGUAGE_PATTERN = /^(?:[a-z]{2,3}|auto)$/;
 
 const DEFAULT_MAX_PER_MINUTE = 15;
 const RATE_WINDOW_MS = 60_000;
@@ -39,6 +39,17 @@ const HALLUCINATION_PHRASES = [
 function isHallucination(text: string): boolean {
   const lower = text.toLowerCase();
   return HALLUCINATION_PHRASES.some((phrase) => lower.includes(phrase) && text.length < 50);
+}
+
+function normalizeWhisperLanguage(value: string): string {
+  const language = value.trim().toLowerCase();
+  const names: Record<string, string> = {
+    persian: "fa", farsi: "fa", arabic: "ar", english: "en",
+    chinese: "zh", hindi: "hi", turkish: "tr", french: "fr",
+    german: "de", spanish: "es", russian: "ru", dutch: "nl",
+    japanese: "ja", korean: "ko",
+  };
+  return names[language] ?? language;
 }
 
 function preprocessPersian(text: string, lang: string): string {
@@ -272,24 +283,26 @@ const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (s
 
 async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
-  const forcedLang = expected;
+  const forcedLang = expected === "auto" ? "" : expected;
   const prompt = forcedLang === "fa"
     ? [
       "گفتار فارسی محاوره‌ای ایران است؛ متن را دقیق و بدون بازنویسی پیاده کن.",
       "به تفاوت آواهای پایانی و شناسه‌های فعل، مثل «بدی» و «بدیم»، دقت کن.",
       ...(context ? [`زمینهٔ گفت‌وگو فقط برای تشخیص واژه‌ها و نام‌هاست؛ آن را به متن اضافه نکن: ${context}`] : []),
     ].filter(Boolean).join(" ")
-    : "This is conversational speech. Transcribe it verbatim.";
+    : forcedLang ? "This is conversational speech. Transcribe it verbatim." : "";
 
   const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
   if (!first.ok) return await snapshotOf(first.response);
 
+  const detectedLanguage = normalizeWhisperLanguage(first.heard.language);
+  const transcriptLanguage = forcedLang || detectedLanguage;
   let heardText = first.heard.text;
-  heardText = preprocessPersian(heardText, forcedLang);
+  heardText = preprocessPersian(heardText, transcriptLanguage);
 
-  const repaired = forcedLang === "fa" && heardText ? await repairTranscript(heardText, apiKey, context) : unchanged(heardText, "none");
+  const repaired = transcriptLanguage === "fa" && heardText ? await repairTranscript(heardText, apiKey, context) : unchanged(heardText, "none");
 
-  return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, requestId }));
+  return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, language: transcriptLanguage, requestId }));
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
