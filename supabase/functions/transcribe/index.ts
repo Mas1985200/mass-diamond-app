@@ -209,7 +209,7 @@ async function askFixModel(model: string, raw: string, context: string, apiKey: 
   const body: Record<string, unknown> = {
     model, temperature: 0,
     max_completion_tokens: FIX_MAX_OUTPUT_TOKENS,
-    messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `${context ? `<conversation_context>${context}</conversation_context>\\n` : ""}<transcript>${raw}</transcript>` }],
+    messages: [{ role: "system", content: FIX_INSTRUCTION }, { role: "user", content: `${context ? `<conversation_context>${context}</conversation_context>\n` : ""}<transcript>${raw}</transcript>` }],
   };
 
   const controller = new AbortController();
