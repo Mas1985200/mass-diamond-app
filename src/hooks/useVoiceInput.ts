@@ -281,7 +281,6 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
   const finish = useCallback((session: number, mimeType: string): void => {
     stopLivePreview(true);
-    onInterimTextRef.current?.("");
     release();
     if (session !== sessionRef.current) { chunksRef.current = []; return; }
     isRecordingRef.current = false;
@@ -289,6 +288,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     chunksRef.current = []; recorderRef.current = null;
 
     if (blob.size < MIN_AUDIO_BYTES) {
+      onInterimTextRef.current?.("");
       busyRef.current = false; setState("idle"); setSeconds(0); setError("no_speech"); return;
     }
     setState("transcribing");
