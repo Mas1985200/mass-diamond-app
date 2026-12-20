@@ -2,19 +2,16 @@
 // find_place tool: specific places and near-me search.
 // For a specific place the server writes the short answer itself from the
 // map and Wikipedia data, so the model cannot add invented details.
-// The model supplies the original place name and contextual hints only.
-// Model-generated coordinates are ignored; the server resolves pins from
-// geocoding/Wikipedia data and verifies any stated country. When the model
-// gives no country code, the country is
-// read from the end of the search text ("name, city, country"). When the main
-// map service refuses our requests the lookup moves to Photon. When the
-// model's own hints turn out to be wrong, the place is looked up again by name
-// alone through Wikipedia. Several places can be asked in one call (the
-// "places" list); each gets its own card and answer, in order.
-// Names and summaries come in the user's language; when no article exists in
-// that language the summary is left out instead of showing a foreign language,
-// and the model's one-line description is used instead. The country on the
-// card always comes from the pin itself, never from the model's words.
+// The model supplies only the exact place name in the user's original
+// language and script. Model-generated coordinates, region labels and
+// descriptions are ignored: the server resolves pins from geocoding and
+// Wikipedia data. Country context is inferred only from the user's query.
+// If public geocoders are unavailable, a matching Wikipedia article can still
+// provide its own coordinates for a named place. Several places can be asked
+// in one call (the "places" list); each gets its own card and answer, in order.
+// Names and summaries come from localized Wikipedia content; when no article
+// exists in the user's language, the summary is omitted rather than showing a
+// foreign-language description. The country on the card comes from the pin.
 // When nothing is found the server writes a fixed "not found" sentence, so the
 // model never invents an answer.
 
@@ -739,8 +736,8 @@ function wikiCandidate(hit: WikiPlaceHit, ctx: ToolContext): PlaceCandidate {
   };
 }
 
-// With coordinates from the model, the first Wikipedia page near them is the
-// place; without them the page title must relate to the searched text.
+// A Wikipedia result is accepted only when its title relates to the searched
+// place name; model-guessed coordinates are never used to choose a page.
 function pickWikiHit(
   hits: readonly WikiPlaceHit[],
   searched: string,
@@ -1015,8 +1012,7 @@ function buildAttempts(query: string, hints: PlaceHints): Attempt[] {
   return attempts;
 }
 
-// One search: the main map service while it accepts our requests, otherwise
-// Photon (pulled towards the model's coordinates).
+// One search: Nominatim while it accepts our requests, otherwise Photon.
 async function lookupText(
   text: string,
   countryCode: string | undefined,
