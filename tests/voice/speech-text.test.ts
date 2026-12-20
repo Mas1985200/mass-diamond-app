@@ -21,6 +21,11 @@ test("long speech is split into bounded chunks without breaking words", () => {
   assert.equal(chunks.join(" "), source);
 });
 
+test("decimal numbers are not split at their decimal point", () => {
+  const source = "نسخه 3.5 آماده است. مبلغ 1,500,000 تومان است.";
+  assert.equal(splitSpeechText(source, 18).join(" "), source);
+});
+
 test("a single long word is preserved rather than silently truncated", () => {
   const word = "supercalifragilistic";
   assert.deepEqual(splitSpeechText(word, 8), [word]);
