@@ -36,6 +36,7 @@ export type KnowledgeArticle = {
   readonly title: string;
   readonly lang: string;
   readonly summary: string;
+  readonly url: string;
 };
 
 export type KnowledgePaper = {
@@ -325,7 +326,12 @@ export async function fetchWikipediaArticles(
 
     ranked.push({
       index: typeof page.index === "number" ? page.index : ranked.length,
-      article: { title, lang, summary },
+      article: {
+        title,
+        lang,
+        summary,
+        url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
+      },
     });
   }
 
@@ -586,10 +592,16 @@ export async function runKnowledgeLookup(
 
   const results = articles.map((article, index) =>
     index === 0
-      ? { title: article.title, language: article.lang, passages }
+      ? {
+          title: article.title,
+          language: article.lang,
+          url: article.url,
+          passages,
+        }
       : {
           title: article.title,
           language: article.lang,
+          url: article.url,
           summary: clip(article.summary, SECOND_ARTICLE_CHARS),
         },
   );
