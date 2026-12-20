@@ -202,7 +202,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
         if (session !== sessionRef.current || !isRecordingRef.current) return;
         if (result.kind === "reply" && result.reply.ok && result.reply.text) {
-          const detectedLanguage = /[پچژگکی]/.test(result.reply.text) ? "fa" : "en";
+          const detectedLanguage = /[\\u0600-\\u06FF]/.test(result.reply.text) ? "fa" : "en";
           onInterimTextRef.current?.(normalizeTranscript(result.reply.text, detectedLanguage));
         }
       } catch {
