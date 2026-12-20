@@ -13,6 +13,10 @@ test("transcript repair is rejected when it changes or removes a protected token
   assert.equal(preservesProtectedTokens(raw, "با iphone 16 رفتم دبی و 1500000 تومان پرداخت کردم"), false);
 });
 
+test("Arabic-Indic and Persian numerals are protected", () => {
+  assert.equal(preservesProtectedTokens("عدد ١٢٣ و ۱۲۳", "عدد ۱۲۳ و ۱۲۳"), false);
+});
+
 test("Persian-only corrections are allowed when no protected tokens change", () => {
   assert.equal(preservesProtectedTokens("می خوام برم", "می‌خوام برم."), true);
 });
