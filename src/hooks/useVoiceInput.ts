@@ -236,6 +236,10 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         segmentRecorder.start(1000);
       } catch {
         cloudPreviewActiveRef.current = false;
+        if (cloudPreviewTimerRef.current !== null) {
+          window.clearInterval(cloudPreviewTimerRef.current);
+          cloudPreviewTimerRef.current = null;
+        }
         setLivePreviewSupported(false);
       }
     };
