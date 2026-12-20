@@ -265,7 +265,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         const startedAt = Date.now();
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
           if (isOffline()) { code = "network"; serviceSaidRetry = true; break; }
-          const result = await sendOnce(url, anonKey, token, blob, requestId, languageRef.current, context, abortRef);
+          const result = await sendOnce(url, anonKey, token, blob, requestId, "auto", context, abortRef);
           if (session !== sessionRef.current) return;
           let retryable = false;
           if (result.kind === "network") { code = "network"; retryable = true; }
@@ -285,7 +285,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     if (onInterimTextRef.current) onInterimTextRef.current("");
     if (code) { setError(code); return; }
-    const cleaned = normalizeTranscript(text, languageRef.current);
+    const transcriptLanguage = /[\\u067E\\u0686\\u0698\\u06AF\\u06A9\\u06CC]/.test(text) ? "fa" : languageRef.current;
+    const cleaned = normalizeTranscript(text, transcriptLanguage);
     if (!cleaned) { setError("no_speech"); return; }
     onTextRef.current(cleaned, text);
   }, [keepPending]);
