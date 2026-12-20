@@ -33,6 +33,7 @@ const MIN_AUDIO_BYTES = 800;
 const AUDIO_BITS_PER_SECOND = 48_000; // Mono speech bitrate keeps 5-minute recordings within the server upload limit.
 const MAX_CONTEXT_SEND_CHARS = 1000;
 const ATTEMPT_TIMEOUT_MS = 45_000;
+const CLOUD_PREVIEW_INTERVAL_MS = 8_000; // Stay below the transcribe function's 15-requests/minute default limit.
 
 const MIME_CANDIDATES: readonly string[] = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
@@ -145,6 +146,9 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const tickRef = useRef<number | null>(null);
   const limitRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const cloudPreviewTimerRef = useRef<number | null>(null);
+  const cloudPreviewAbortRef = useRef<AbortController | null>(null);
+  const cloudPreviewInFlightRef = useRef(false);
   const pendingRef = useRef<PendingRecording | null>(null);
 
   const onTextRef = useRef(options.onText);
@@ -161,9 +165,67 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   });
 
 
+  // Persian live preview uses short rolling audio snapshots sent to the same
+  // Whisper endpoint as final transcription. Unlike browser SpeechRecognition,
+  // Whisper auto-detects the spoken language from the audio, so English phrases
+  // inside a Persian sentence are not forced through a Persian-only recognizer.
+  const startCloudMixedLanguagePreview = useCallback((session: number): boolean => {
+    const url = transcribeUrl();
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+    if (!url || !anonKey) return false;
+
+    const preview = async (): Promise<void> => {
+      if (session !== sessionRef.current || !isRecordingRef.current || cloudPreviewInFlightRef.current) return;
+      const recorder = recorderRef.current;
+      if (!recorder || recorder.state !== "recording" || chunksRef.current.length === 0) return;
+
+      const mimeType = recorder.mimeType || chunksRef.current[0]?.type || "audio/webm";
+      const blob = new Blob(chunksRef.current, { type: mimeType });
+      if (blob.size < MIN_AUDIO_BYTES) return;
+
+      cloudPreviewInFlightRef.current = true;
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token || session !== sessionRef.current || !isRecordingRef.current) return;
+
+        const result = await sendOnce(
+          url,
+          anonKey,
+          token,
+          blob,
+          newRequestId(),
+          languageRef.current || "fa",
+          "",
+          cloudPreviewAbortRef,
+        );
+
+        if (session !== sessionRef.current || !isRecordingRef.current) return;
+        if (result.kind === "reply" && result.reply.ok && result.reply.text) {
+          const detectedLanguage = /[پچژگکی]/.test(result.reply.text) ? "fa" : "en";
+          onInterimTextRef.current?.(normalizeTranscript(result.reply.text, detectedLanguage));
+        }
+      } catch {
+        // Live preview is best-effort. Final transcription remains authoritative.
+      } finally {
+        cloudPreviewInFlightRef.current = false;
+        cloudPreviewAbortRef.current = null;
+      }
+    };
+
+    cloudPreviewTimerRef.current = window.setInterval(() => {
+      void preview();
+    }, CLOUD_PREVIEW_INTERVAL_MS);
+    setLivePreviewSupported(true);
+    return true;
+  }, []);
+
   // Browser speech recognition is used only for the faint, live preview.
   // The final text always comes from the server transcription pipeline.
   const startLivePreview = useCallback((session: number): boolean => {
+    const requestedLanguage = languageRef.current.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+    if (requestedLanguage === "fa") return startCloudMixedLanguagePreview(session);
+
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
     if (!Recognition) { setLivePreviewSupported(false); return false; }
 
@@ -219,9 +281,16 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       setLivePreviewSupported(false);
       return false;
     }
-  }, []);
+  }, [startCloudMixedLanguagePreview]);
 
   const stopLivePreview = useCallback((abort = false): void => {
+    if (cloudPreviewTimerRef.current !== null) {
+      window.clearInterval(cloudPreviewTimerRef.current);
+      cloudPreviewTimerRef.current = null;
+    }
+    cloudPreviewAbortRef.current?.abort();
+    cloudPreviewAbortRef.current = null;
+    cloudPreviewInFlightRef.current = false;
     const recognition = liveRecognitionRef.current;
     liveRecognitionRef.current = null;
     if (!recognition) return;
