@@ -42,7 +42,6 @@ export default function MapCanvas({
       zoom,
       minZoom: 2,
       maxZoom: 19,
-      attributionControl: true,
       dragPan: interactive,
       scrollZoom: interactive,
       doubleClickZoom: interactive,
@@ -60,7 +59,7 @@ export default function MapCanvas({
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     }
 
-    const resize = (): void => map.resize();
+    const resize = (): void => { map.resize(); };
     const observer = typeof ResizeObserver !== "undefined"
       ? new ResizeObserver(resize)
       : null;
