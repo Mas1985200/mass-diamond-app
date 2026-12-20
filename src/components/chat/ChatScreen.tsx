@@ -42,7 +42,6 @@ const RESIZE_GRACE_MS = 400;
 const LOCATION_REFRESH_MS = 120_000;
 const SEND_IMAGE_SRC = "/send-diamond-full.png";
 const NO_PAGE_ZOOM = "pan-x pan-y";
-const TILE_SIZE = 256;
 const PREVIEW_ZOOM = 16;
 const PREVIEW_HEIGHT = 168;
 const VOICE_ERROR_VISIBLE_MS = 6_000;
