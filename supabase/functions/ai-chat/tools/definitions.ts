@@ -43,14 +43,14 @@ export const FIND_PLACE_TOOL: ToolDefinition = {
   function: {
     name: "find_place",
     description:
-      "Look up a place on the map. Use it ONLY when the user names a specific place or address to locate, or asks for nearby places of a category (near-me). Never use it for questions about the conversation itself, such as 'where were we' or 'کجا بودیم' (these mean 'what were we talking about'); answer those from the conversation history instead. The app shows the map card first. If the user asks about SEVERAL places in one message (for example one per line, or joined with 'و' or commas), make exactly ONE call with intent specific_place and put every place in the places list, in the order asked (up to 8). Never look up only the first place and never promise to look at the others later. Write no text before the call; the app writes every answer itself. For a specific place, preserve the place name exactly as the user wrote it when possible, including Persian/local script; do not force an English translation or transliteration. Add a city, province/region or country to the query only when the user stated it or the context makes it certain. Never choose the world's most famous namesake merely because a short name is ambiguous. If multiple materially different places remain plausible and the context does not resolve them, ask one short clarification instead of guessing. Fill country_code, local_name, display_name, region and description only when supported by the user's wording or reliable context. Do not invent approximate coordinates; leave coordinate hints out and let the map geocoder determine the pin.",
+      "Look up a place on the map. Use it ONLY when the user names a specific place or address to locate, or asks for nearby places of a category (near-me). Never use it for questions about the conversation itself, such as 'where were we' or 'کجا بودیم'. The app shows the map card first. If the user asks about several places in one message, make exactly ONE call with intent specific_place and put every place in the places list, in the order asked (up to 8). Write no text before the call. For a specific place, copy the name exactly as the user wrote it, preserving Persian/local script. Do not translate it, transliterate it, expand it, or append a guessed city, province or country. Include geographic context only if the user explicitly included it in the name. Never guess which same-named place the user means; if multiple materially different places remain plausible, ask one short clarification instead. Do not provide coordinates or model-generated metadata; the server resolves and verifies the location.",
     parameters: {
       type: "object",
       properties: {
         query: {
           type: "string",
           description:
-            "ONE place only. specific_place: the place name in the user's original language/script, with spelling corrected only when the intended name is clear. Preserve Persian and other local-language names; do not translate names into English just to search. Add the user's stated city/region/country when available. If a short name could refer to multiple places, do not pick a famous namesake; ask for the missing region when needed. nearby_search: a concise category such as pharmacy or restaurant.",
+            "One place only. Copy the user's exact place name in its original language and script. Do not translate, transliterate, add a guessed region/country, or add descriptive words. Keep any location context the user explicitly included.",
         },
         intent: {
           type: "string",
@@ -58,87 +58,17 @@ export const FIND_PLACE_TOOL: ToolDefinition = {
           description:
             "specific_place for one or several named places or addresses; nearby_search for near-me category questions.",
         },
-        country_code: {
-          type: "string",
-          description:
-            "ONE specific place only. Two-letter ISO 3166-1 code of the country where the place is, in lowercase (for example ir, kz, cn, ae). Give it only when you are sure.",
-        },
-        local_name: {
-          type: "string",
-          description:
-            "ONE specific place only. The place's official name in the local language and script of its country (for example Chinese characters for a place in China, Cyrillic for Kazakhstan). Give it only when it differs from the English name and you are sure of it.",
-        },
-        display_name: {
-          type: "string",
-          description:
-            "ONE specific place only. The place's name as it should be shown to the user: the common, natural name that speakers of the user's language use for it (translated where such a name exists, for example the usual Persian name 'دروازه هند' and not a letter-by-letter spelling of the English name; otherwise a plain transliteration), written in the user's language. Give it whenever you are sure of it.",
-        },
-        region: {
-          type: "string",
-          description:
-            "ONE specific place only. Where the place is: city, province or state, and country, written in the user's language. Give it whenever you are sure of it.",
-        },
-        description: {
-          type: "string",
-          description:
-            "ONE specific place only. One short sentence (about 12 to 25 words) saying what kind of place this is and what it is known for, written in the user's language, from your own knowledge. Write only facts you are certain of. Never include numbers, years, dates, rankings, star ratings, heights, prices or superlatives (biggest, tallest, best, oldest). If you are not certain, leave this field out.",
-        },
-        approx_lat: {
-          type: "number",
-          description:
-            "ONE specific place only. Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
-        },
-        approx_lon: {
-          type: "number",
-          description:
-            "ONE specific place only. Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
-        },
         places: {
           type: "array",
           description:
-            "SEVERAL specific places in one message: every place the user asked about, in the order asked, up to 8. Each item has the same fields as a single place. When this list is given, the single-place fields above are not used.",
+            "Several specific places in one message: every place the user asked about, in the order asked, up to 8. Use only the exact original-language name for each place.",
           items: {
             type: "object",
             properties: {
               query: {
                 type: "string",
                 description:
-                  "The place name in the user's original language/script, preserving local spelling. Add only a city/region/country stated by the user or certain from context. Never guess a famous namesake for an ambiguous short name.",
-              },
-              country_code: {
-                type: "string",
-                description:
-                  "Two-letter ISO 3166-1 code of the country where this place is, in lowercase. Give it only when you are sure.",
-              },
-              local_name: {
-                type: "string",
-                description:
-                  "This place's official name in the local language and script of its country. Give it only when it differs from the English name and you are sure of it.",
-              },
-              display_name: {
-                type: "string",
-                description:
-                  "This place's name as it should be shown to the user: the common, natural name that speakers of the user's language use for it, translated where such a name exists, otherwise a plain transliteration, written in the user's language. Give it whenever you are sure of it.",
-              },
-              region: {
-                type: "string",
-                description:
-                  "Where this place is: city, province or state, and country, written in the user's language. Give it whenever you are sure of it.",
-              },
-              description: {
-                type: "string",
-                description:
-                  "One short sentence (about 12 to 25 words) saying what kind of place this is and what it is known for, written in the user's language, from your own knowledge. Write only facts you are certain of. Never include numbers, years, dates, rankings, star ratings, heights, prices or superlatives (biggest, tallest, best, oldest). If you are not certain, leave this field out.",
-              },
-              approx_lat: {
-                type: "number",
-                description:
-                  "Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
-              },
-              approx_lon: {
-                type: "number",
-                description:
-                  "Do not provide model-estimated coordinates. Leave this field out; coordinates must come from the geocoder.",
+                  "Exact place name as the user wrote it, preserving original language and script. Do not translate or add guessed geographic context.",
               },
             },
             required: ["query"],
