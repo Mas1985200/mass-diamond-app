@@ -700,13 +700,6 @@ function placeNameOf(query: string): string {
   return first || query;
 }
 
-function nameTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((token) => token.length >= 2);
-}
-
 function uniqueTexts(values: readonly string[]): string[] {
   const unique: string[] = [];
 
