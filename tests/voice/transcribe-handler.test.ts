@@ -36,6 +36,7 @@ let speechCalls = 0;
 let lastSpeechPrompt = "";
 let lastFixRequest: Record<string, unknown> | null = null;
 let fixResponseText = "سلام دنیا.";
+let transcriptionText = "سلام دنیا";
 
 const realFetch = globalThis.fetch;
 const realLog = console.log;
@@ -69,11 +70,11 @@ globalThis.fetch = (async (
     }
 
     return Response.json({
-      text: "سلام دنیا",
+      text: transcriptionText,
       language: "persian",
       segments: [
         {
-          text: "سلام دنیا",
+          text: transcriptionText,
           no_speech_prob: 0.01,
           avg_logprob: -0.2,
           compression_ratio: 1.1,
@@ -201,6 +202,19 @@ test("Persian correction is deterministic and keeps the spoken wording conservat
   const messages = lastFixRequest?.messages as Array<{ role: string; content: string }>;
   assert.match(messages[0]?.content ?? "", /Preserve every number/);
   assert.match(messages[0]?.content ?? "", /keep the raw wording unchanged/);
+});
+
+test("a correction that changes a number or product name is rejected", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
+  transcriptionText = "با iPhone 15 Pro رفتم Dubai و 1,500,000 تومان پرداخت کردم";
+  fixResponseText = "با iphone 16 رفتم دبی و 1500000 تومان پرداخت کردم";
+  const answer = await send({ user: "user-protected-tokens" });
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
+  transcriptionText = "سلام دنیا";
+  fixResponseText = "سلام دنیا.";
+
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.text, "با iPhone 15 Pro رفتم Dubai و 1,500,000 تومان پرداخت کردم");
 });
 
 test("a recording over the size limit is refused before any work", async () => {
