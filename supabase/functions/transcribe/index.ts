@@ -51,7 +51,7 @@ function preprocessPersian(text: string, lang: string): string {
     .replace(/\u0640/g, ""); // remove tatweel
 }
 
-// FEW-SHOT PROMPT: Teaching the AI exactly how to fix Persian STT errors
+// Conservative prompt: preserve the words the speaker actually said.
 const FIX_INSTRUCTION = [
   "You are a conservative native Persian (Farsi) speech-transcription editor. You receive a raw Whisper transcript of colloquial Iranian Persian.",
   "Correct only clear spelling mistakes, Persian/Arabic character variants, obvious acoustic word recognition errors, spacing, and punctuation.",
