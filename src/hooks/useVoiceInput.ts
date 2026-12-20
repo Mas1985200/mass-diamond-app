@@ -206,7 +206,11 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       };
       recognition.onend = () => {
         if (previewUnavailable || session !== sessionRef.current || !isRecordingRef.current) return;
-        try { recognition.start(); } catch { /* The final recorder remains authoritative. */ }
+        try { recognition.start(); } catch {
+          previewUnavailable = true;
+          setLivePreviewSupported(false);
+          onInterimTextRef.current?.("");
+        }
       };
       liveRecognitionRef.current = recognition;
       recognition.start();
