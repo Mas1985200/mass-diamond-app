@@ -283,20 +283,13 @@ const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (s
 
 async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
-  const forcedLang = expected === "auto" ? "" : expected;
-  const prompt = forcedLang === "fa"
-    ? [
-      "گفتار فارسی محاوره‌ای ایران است؛ متن را دقیق و بدون بازنویسی پیاده کن.",
-      "به تفاوت آواهای پایانی و شناسه‌های فعل، مثل «بدی» و «بدیم»، دقت کن.",
-      ...(context ? [`زمینهٔ گفت‌وگو فقط برای تشخیص واژه‌ها و نام‌هاست؛ آن را به متن اضافه نکن: ${context}`] : []),
-    ].filter(Boolean).join(" ")
-    : forcedLang ? "This is conversational speech. Transcribe it verbatim." : "";
-
-  const first = await listen(requestId, apiKey, audio, name, model, forcedLang, prompt);
+  // The interface locale is not a reliable signal for the language actually spoken.
+  // Leave Whisper language and prompt unset so it can detect the recording itself.
+  const first = await listen(requestId, apiKey, audio, name, model, "", "");
   if (!first.ok) return await snapshotOf(first.response);
 
   const detectedLanguage = normalizeWhisperLanguage(first.heard.language);
-  const transcriptLanguage = forcedLang || detectedLanguage;
+  const transcriptLanguage = detectedLanguage || expected;
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, transcriptLanguage);
 
