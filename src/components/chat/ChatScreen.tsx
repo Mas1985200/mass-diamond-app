@@ -115,7 +115,7 @@ const SEARCH_GLOW_CSS = `
 
 type Lang = "fa" | "en";
 interface ClockCardData { readonly t: "clock"; readonly iso: string; readonly zone: string; readonly ref?: string; readonly label?: string; readonly lang: Lang; }
-interface PlaceItem { readonly name: string; readonly address: string; readonly lat: number; readonly lon: number; readonly km?: number; }
+interface PlaceItem { readonly name: string; readonly address: string; readonly lat: number; readonly lon: number; readonly km?: number; readonly zoom?: number; }
 interface PlacesCardData { readonly t: "places"; readonly lang: Lang; readonly items: readonly PlaceItem[]; }
 type CardData = ClockCardData | PlacesCardData | PhotosCardData | SourcesCardData | VideoCardData | FilmCardData;
 
