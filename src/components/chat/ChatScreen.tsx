@@ -528,7 +528,7 @@ export default function ChatScreen() {
                             }}
                             aria-label={speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}
                             title={speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}
-                            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition-colors ${speech.speakingId === message.id ? "bg-primary/20 text-primary" : "text-text-subtle hover:bg-white/10"}`}
+                            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition-colors ${speech.speakingId === message.id ? "bg-primary/20 text-primary" : speech.requestedLanguage === speechLang && speech.status === "loading-voices" ? "bg-amber-400/10 text-amber-300" : speech.requestedLanguage === speechLang && speech.status === "unsupported-language" ? "bg-red-400/10 text-red-300" : speech.requestedLanguage === speechLang && speech.status === "error" ? "bg-red-400/10 text-red-300" : "text-text-subtle hover:bg-white/10"}`}
                           >
                             {speech.speakingId === message.id && !speech.isPaused ? <PauseIcon /> : speech.speakingId === message.id && speech.isPaused ? <PlayIcon /> : <SpeakerIcon />}
                             <span>{speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}</span>
