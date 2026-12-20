@@ -1,5 +1,7 @@
 // src/hooks/useSpeechSynthesis.ts
 import { useCallback, useEffect, useRef, useState } from "react";
+import { cleanTextForSpeech, splitSpeechText } from "../features/voice/speechText";
+export { cleanTextForSpeech } from "../features/voice/speechText";
 
 export type SpeechStatus =
   | "loading-voices"
@@ -74,22 +76,6 @@ function selectVoice(
   if (exactMatch) return exactMatch;
 
   return matchingVoices.find((v) => v.default) ?? matchingVoices[0];
-}
-
-export function cleanTextForSpeech(text: string): string {
-  return text
-    .replace(/:::md-[\w~-]+[^:]*:::/g, " ")
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`[^`]*`/g, " ")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/https?:\/\/\S+/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[*_#>|~]/g, "")
-    .replace(/^\s*[-*+•]\s+/gm, "")
-    .replace(/^\s*\d+\.\s+/gm, "")
-    .replace(/\u00A0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 export function useSpeechSynthesis(options: SpeechOptions = {}) {
@@ -215,24 +201,13 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         return { ok: false, error: "language-not-supported" };
       }
 
+      const chunks = splitSpeechText(cleanText);
+      if (chunks.length === 0) return { ok: false, error: "empty-text" };
+
       requestIdRef.current += 1;
       const currentRequestId = requestIdRef.current;
-
       activeUtteranceRef.current = null;
       synthesis.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-      utterance.rate = Math.min(2, Math.max(0.5, optionsRef.current.rate ?? 1));
-      utterance.pitch = Math.min(2, Math.max(0, optionsRef.current.pitch ?? 1));
-      utterance.volume = Math.min(1, Math.max(0, optionsRef.current.volume ?? 1));
-
-      activeUtteranceRef.current = utterance;
-
-      const isCurrent = () =>
-        requestIdRef.current === currentRequestId &&
-        activeUtteranceRef.current === utterance;
 
       setState((prev) => ({
         ...prev,
@@ -245,71 +220,104 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         isPaused: false,
       }));
 
-      utterance.onstart = () => {
-        if (!isCurrent()) return;
-        setState((prev) => ({
-          ...prev,
-          status: "speaking",
-          isSpeaking: true,
-          isPaused: false,
-        }));
-      };
-
-      utterance.onend = () => {
-        if (!isCurrent()) return;
-        activeUtteranceRef.current = null;
-        setState((prev) => ({
-          ...prev,
-          status: "ready",
-          error: null,
-          speakingId: null,
-          isSpeaking: false,
-          isPaused: false,
-        }));
-      };
-
-      utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
-        if (!isCurrent()) return;
-        activeUtteranceRef.current = null;
-        const isInterrupted =
-          event.error === "interrupted" || event.error === "canceled";
-        setState((prev) => ({
-          ...prev,
-          status: isInterrupted ? "ready" : "error",
-          error: isInterrupted ? null : "synthesis-error",
-          speakingId: null,
-          isSpeaking: false,
-          isPaused: false,
-        }));
-      };
-
-      utterance.onpause = () => {
-        if (!isCurrent()) return;
-        setState((prev) => ({ ...prev, status: "paused", isPaused: true }));
-      };
-
-      utterance.onresume = () => {
-        if (!isCurrent()) return;
-        setState((prev) => ({ ...prev, status: "speaking", isPaused: false }));
-      };
-
-      try {
-        synthesis.speak(utterance);
-        return { ok: true };
-      } catch {
-        if (isCurrent()) {
+      const speakChunk = (index: number): void => {
+        if (requestIdRef.current !== currentRequestId) return;
+        const chunk = chunks[index];
+        if (!chunk) {
           activeUtteranceRef.current = null;
           setState((prev) => ({
             ...prev,
-            status: "error",
-            error: "synthesis-error",
+            status: "ready",
+            error: null,
             speakingId: null,
             isSpeaking: false,
             isPaused: false,
           }));
+          return;
         }
-        return { ok: false, error: "synthesis-error" };
-      }
+
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = Math.min(2, Math.max(0.5, optionsRef.current.rate ?? 1));
+        utterance.pitch = Math.min(2, Math.max(0, optionsRef.current.pitch ?? 1));
+        utterance.volume = Math.min(1, Math.max(0, optionsRef.current.volume ?? 1));
+        activeUtteranceRef.current = utterance;
+
+        const isCurrent = () =>
+          requestIdRef.current === currentRequestId &&
+          activeUtteranceRef.current === utterance;
+
+        utterance.onstart = () => {
+          if (!isCurrent()) return;
+          setState((prev) => ({
+            ...prev,
+            status: "speaking",
+            isSpeaking: true,
+            isPaused: false,
+          }));
+        };
+
+        utterance.onend = () => {
+          if (!isCurrent()) return;
+          if (index + 1 < chunks.length) {
+            speakChunk(index + 1);
+            return;
+          }
+          activeUtteranceRef.current = null;
+          setState((prev) => ({
+            ...prev,
+            status: "ready",
+            error: null,
+            speakingId: null,
+            isSpeaking: false,
+            isPaused: false,
+          }));
+        };
+
+        utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+          if (!isCurrent()) return;
+          activeUtteranceRef.current = null;
+          const isInterrupted = event.error === "interrupted" || event.error === "canceled";
+          setState((prev) => ({
+            ...prev,
+            status: isInterrupted ? "ready" : "error",
+            error: isInterrupted ? null : "synthesis-error",
+            speakingId: null,
+            isSpeaking: false,
+            isPaused: false,
+          }));
+        };
+
+        utterance.onpause = () => {
+          if (!isCurrent()) return;
+          setState((prev) => ({ ...prev, status: "paused", isPaused: true }));
+        };
+
+        utterance.onresume = () => {
+          if (!isCurrent()) return;
+          setState((prev) => ({ ...prev, status: "speaking", isPaused: false }));
+        };
+
+        try {
+          synthesis.speak(utterance);
+        } catch {
+          if (isCurrent()) {
+            activeUtteranceRef.current = null;
+            setState((prev) => ({
+              ...prev,
+              status: "error",
+              error: "synthesis-error",
+              speakingId: null,
+              isSpeaking: false,
+              isPaused: false,
+            }));
+          }
+        }
+      };
+
+      speakChunk(0);
+      return { ok: true };
     },
     []
   );
