@@ -285,7 +285,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     if (onInterimTextRef.current) onInterimTextRef.current("");
     if (code) { setError(code); return; }
-    const transcriptLanguage = /[\\u067E\\u0686\\u0698\\u06AF\\u06A9\\u06CC]/.test(text) ? "fa" : languageRef.current;
+    const transcriptLanguage = /[پچژگکی]/.test(text) ? "fa" : languageRef.current;
     const cleaned = normalizeTranscript(text, transcriptLanguage);
     if (!cleaned) { setError("no_speech"); return; }
     onTextRef.current(cleaned, text);
