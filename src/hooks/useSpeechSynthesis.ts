@@ -1,6 +1,7 @@
 // src/hooks/useSpeechSynthesis.ts
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanTextForSpeech, splitSpeechText } from "../features/voice/speechText";
+import { getSpeechVoiceAvailability, normalizeSpeechLanguage, selectSpeechVoice } from "../features/voice/speechVoices";
 export { cleanTextForSpeech };
 
 export type SpeechStatus =
@@ -47,36 +48,7 @@ const INITIAL_STATE: SpeechState = {
   isPaused: false,
 };
 
-function normalizeLanguage(language: string): string {
-  return language.trim().replace(/_/g, "-").toLowerCase();
-}
 
-function getLanguageBase(language: string): string {
-  return normalizeLanguage(language).split("-")[0];
-}
-
-function selectVoice(
-  voices: SpeechSynthesisVoice[],
-  requestedLanguage: string
-): SpeechSynthesisVoice | null {
-  const requested = normalizeLanguage(requestedLanguage);
-  if (!requested) return null;
-
-  const requestedBase = getLanguageBase(requested);
-  const matchingVoices = voices.filter((voice) => {
-    if (!voice.lang) return false;
-    return getLanguageBase(voice.lang) === requestedBase;
-  });
-
-  if (matchingVoices.length === 0) return null;
-
-  const exactMatch = matchingVoices.find(
-    (voice) => normalizeLanguage(voice.lang) === requested
-  );
-  if (exactMatch) return exactMatch;
-
-  return matchingVoices.find((v) => v.default) ?? matchingVoices[0];
-}
 
 export function useSpeechSynthesis(options: SpeechOptions = {}) {
   const [state, setState] = useState<SpeechState>(INITIAL_STATE);
@@ -95,14 +67,32 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
 
     try {
       const voices = synthesis.getVoices();
-      setState((prev) => ({
-        ...prev,
-        voices,
-        status:
-          voices.length > 0 && prev.status === "loading-voices"
-            ? "ready"
-            : prev.status,
-      }));
+      setState((prev) => {
+        const shouldResolveAvailability =
+          prev.status === "loading-voices" ||
+          prev.status === "unsupported-language";
+        if (!shouldResolveAvailability) return { ...prev, voices };
+
+        const availability = getSpeechVoiceAvailability(
+          voices,
+          prev.requestedLanguage ?? "",
+        );
+        return {
+          ...prev,
+          voices,
+          status: availability,
+          error:
+            availability === "unsupported-language"
+              ? "language-not-supported"
+              : null,
+          speakingId:
+            availability === "unsupported-language" ? null : prev.speakingId,
+          isSpeaking:
+            availability === "unsupported-language" ? false : prev.isSpeaking,
+          isPaused:
+            availability === "unsupported-language" ? false : prev.isPaused,
+        };
+      });
       return voices;
     } catch {
       return [];
@@ -169,7 +159,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         return { ok: false, error: "empty-text" };
       }
 
-      const normalized = normalizeLanguage(language);
+      const normalized = normalizeSpeechLanguage(language);
       if (!normalized) {
         setState((prev) => ({ ...prev, error: "language-not-supported" }));
         return { ok: false, error: "language-not-supported" };
@@ -186,7 +176,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         return { ok: false, error: "voices-not-loaded" };
       }
 
-      const voice = selectVoice(currentVoices, normalized);
+      const voice = selectSpeechVoice(currentVoices, normalized);
       if (!voice) {
         setState((prev) => ({
           ...prev,
