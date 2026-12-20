@@ -180,8 +180,8 @@ test("a recording becomes text", async () => {
   assert.equal(answer.body.text, "سلام دنیا");
 });
 
-test("auto mode lets Whisper detect Persian even when the app language is English", async () => {
-  const answer = await send({ user: "user-auto-language", language: "auto" });
+test("Whisper detects Persian even when the app interface language is English", async () => {
+  const answer = await send({ user: "user-auto-language", language: "en" });
 
   assert.equal(answer.status, 200);
   assert.equal(answer.body.text, "سلام دنیا");
