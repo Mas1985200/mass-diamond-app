@@ -149,6 +149,9 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const cloudPreviewTimerRef = useRef<number | null>(null);
   const cloudPreviewAbortRef = useRef<AbortController | null>(null);
   const cloudPreviewInFlightRef = useRef(false);
+  const cloudPreviewRecorderRef = useRef<MediaRecorder | null>(null);
+  const cloudPreviewChunksRef = useRef<Blob[]>([]);
+  const cloudPreviewActiveRef = useRef(false);
   const pendingRef = useRef<PendingRecording | null>(null);
 
   const onTextRef = useRef(options.onText);
@@ -165,24 +168,20 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   });
 
 
-  // Persian live preview uses short rolling audio snapshots sent to the same
-  // Whisper endpoint as final transcription. Unlike browser SpeechRecognition,
-  // Whisper auto-detects the spoken language from the audio, so English phrases
-  // inside a Persian sentence are not forced through a Persian-only recognizer.
+  // Persian live preview records independent 8-second audio segments and sends
+  // each segment to Whisper's automatic language detection. This avoids the
+  // browser's Persian-only SpeechRecognition mode and avoids repeatedly
+  // uploading the entire growing recording.
   const startCloudMixedLanguagePreview = useCallback((session: number): boolean => {
     const url = transcribeUrl();
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-    if (!url || !anonKey) return false;
+    const stream = streamRef.current;
+    if (!url || !anonKey || !stream) return false;
 
-    const preview = async (): Promise<void> => {
-      if (session !== sessionRef.current || !isRecordingRef.current || cloudPreviewInFlightRef.current) return;
-      const recorder = recorderRef.current;
-      if (!recorder || recorder.state !== "recording" || chunksRef.current.length === 0) return;
+    cloudPreviewActiveRef.current = true;
 
-      const mimeType = recorder.mimeType || chunksRef.current[0]?.type || "audio/webm";
-      const blob = new Blob(chunksRef.current, { type: mimeType });
-      if (blob.size < MIN_AUDIO_BYTES) return;
-
+    const sendSegment = async (blob: Blob): Promise<void> => {
+      if (cloudPreviewInFlightRef.current || session !== sessionRef.current || !isRecordingRef.current) return;
       cloudPreviewInFlightRef.current = true;
       try {
         const { data } = await supabase.auth.getSession();
@@ -213,8 +212,39 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       }
     };
 
+    const startSegment = (): void => {
+      if (!cloudPreviewActiveRef.current || session !== sessionRef.current || !isRecordingRef.current) return;
+      try {
+        const mimeType = recorderRef.current?.mimeType || pickMimeType();
+        const segmentRecorder = mimeType
+          ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: AUDIO_BITS_PER_SECOND })
+          : new MediaRecorder(stream);
+        cloudPreviewRecorderRef.current = segmentRecorder;
+        cloudPreviewChunksRef.current = [];
+        segmentRecorder.ondataavailable = (event) => {
+          if (event.data.size > 0) cloudPreviewChunksRef.current.push(event.data);
+        };
+        segmentRecorder.onstop = () => {
+          if (cloudPreviewRecorderRef.current === segmentRecorder) cloudPreviewRecorderRef.current = null;
+          const blob = new Blob(cloudPreviewChunksRef.current, { type: segmentRecorder.mimeType || mimeType || "audio/webm" });
+          cloudPreviewChunksRef.current = [];
+          if (cloudPreviewActiveRef.current && session === sessionRef.current && isRecordingRef.current && blob.size >= MIN_AUDIO_BYTES) {
+            void sendSegment(blob);
+          }
+          startSegment();
+        };
+        segmentRecorder.start(1000);
+      } catch {
+        cloudPreviewActiveRef.current = false;
+        setLivePreviewSupported(false);
+      }
+    };
+
+    startSegment();
+    if (!cloudPreviewActiveRef.current) return false;
     cloudPreviewTimerRef.current = window.setInterval(() => {
-      void preview();
+      const recorder = cloudPreviewRecorderRef.current;
+      if (recorder?.state === "recording") recorder.stop();
     }, CLOUD_PREVIEW_INTERVAL_MS);
     setLivePreviewSupported(true);
     return true;
@@ -284,10 +314,18 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   }, [startCloudMixedLanguagePreview]);
 
   const stopLivePreview = useCallback((abort = false): void => {
+    cloudPreviewActiveRef.current = false;
     if (cloudPreviewTimerRef.current !== null) {
       window.clearInterval(cloudPreviewTimerRef.current);
       cloudPreviewTimerRef.current = null;
     }
+    const cloudRecorder = cloudPreviewRecorderRef.current;
+    cloudPreviewRecorderRef.current = null;
+    if (cloudRecorder?.state === "recording") {
+      cloudRecorder.onstop = null;
+      cloudRecorder.stop();
+    }
+    cloudPreviewChunksRef.current = [];
     cloudPreviewAbortRef.current?.abort();
     cloudPreviewAbortRef.current = null;
     cloudPreviewInFlightRef.current = false;
