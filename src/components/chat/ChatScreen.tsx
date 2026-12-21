@@ -869,13 +869,13 @@ export default function ChatScreen() {
             <h2 id="voice-consent-title" className="mb-3 text-base font-semibold text-primary">{language === "fa" ? "اجازهٔ تشخیص زندهٔ صدا" : "Live speech recognition consent"}</h2>
             <p className="mb-3 text-sm leading-7 text-text-subtle" dir={language === "fa" ? "rtl" : "ltr"}>
               {language === "fa"
-                ? "برای پاسخ سریع‌تر، صدای میکروفون به‌صورت زنده به سرویس Deepgram فرستاده می‌شود تا متن گفتارت را تشخیص دهد. این یعنی پردازش صدا در زیرساخت یک شرکت بیرونی انجام می‌شود و تابع سیاست‌های حریم خصوصی و نگهداری دادهٔ همان سرویس است."
-                : "To reduce response delay, microphone audio is streamed to Deepgram for live transcription. Audio is processed by an external provider and is subject to that provider’s privacy and data-retention terms."}
+                ? "برای مکالمهٔ پیوسته، صدای میکروفون در تمام جلسه، حتی هنگام پخش پاسخ دستیار، به‌صورت زنده به Deepgram فرستاده می‌شود. مدل Flux v1.5 فعلاً از نقطهٔ دسترسی سراسری Deepgram استفاده می‌کند و پردازش اختصاصی اروپا برای این نسخه در دسترس نیست. صدا تابع سیاست‌های حریم خصوصی و نگهداری دادهٔ همان سرویس است."
+                : "To keep the conversation continuous, microphone audio is streamed to Deepgram throughout the session, including while the assistant speaks. Flux v1.5 currently uses Deepgram’s global endpoint; EU-only regional processing is not yet available for this model. Audio is subject to the provider’s privacy and data-retention terms."}
             </p>
             <p className="mb-5 text-xs leading-6 text-text-subtle" dir={language === "fa" ? "rtl" : "ltr"}>
               {language === "fa"
-                ? "این مسیر ممکن است از اعتبار رایگان Deepgram استفاده کند. اگر اعتبار تمام شود و صورتحساب حساب ارائه‌دهنده فعال باشد، ممکن است هزینه ایجاد شود؛ Mass Diamond خودش پرداخت را فعال نمی‌کند. اگر نمی‌خواهی صدایت به سرویس بیرونی ارسال شود، از میکروفون معمولی استفاده کن."
-                : "This may use free Deepgram credits. If they run out while billing is enabled on the provider account, charges may apply; Mass Diamond does not enable billing. Decline if you do not want audio sent to an external provider."}
+                ? "میکروفون هنگام پاسخ باز می‌ماند تا بتوانی حرف دستیار را قطع کنی؛ برای جلوگیری از برگشت صدای دستیار و قطع ناخواسته، استفاده از هدفون بهتر است. این مسیر ممکن است از اعتبار رایگان Deepgram استفاده کند. اگر اعتبار تمام شود و صورتحساب حساب ارائه‌دهنده فعال باشد، ممکن است هزینه ایجاد شود؛ Mass Diamond خودش پرداخت را فعال نمی‌کند. اگر با ارسال پیوستهٔ صدا به سرویس بیرونی موافق نیستی، از میکروفون معمولی استفاده کن."
+                : "The microphone stays active while the assistant speaks so you can interrupt it; headphones are recommended to reduce speaker echo and accidental interruptions. This may use free Deepgram credits. If they run out while billing is enabled on the provider account, charges may apply; Mass Diamond does not enable billing. Decline if you do not want continuous audio sent to an external provider."}
             </p>
             <div className="flex items-center justify-end gap-3">
               <button type="button" onClick={() => setShowVoiceConsent(false)} className="rounded-full border border-white/15 px-4 py-2 text-sm text-text-subtle">{language === "fa" ? "فعلاً نه" : "Not now"}</button>
