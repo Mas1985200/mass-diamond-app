@@ -96,12 +96,25 @@ function transcribeUrl(): string | null {
   return base ? `${base.replace(/\/+$/, "")}/functions/v1/transcribe` : null;
 }
 
-type Reply = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: VoiceErrorCode; readonly retry: boolean };
+type Reply = { readonly ok: true; readonly text: string; readonly language: string } | { readonly ok: false; readonly code: VoiceErrorCode; readonly retry: boolean };
+
+function normalizeDetectedLanguage(value: string, fallback: string, text: string): string {
+  const raw = value.trim().toLowerCase();
+  const aliases: Record<string, string> = { persian: "fa", farsi: "fa", arabic: "ar", english: "en" };
+  const detected = aliases[raw] ?? raw.split(/[-_]/)[0] ?? "";
+  if (["fa", "ar", "en", "zh", "hi", "tr", "fr", "de", "es", "ru", "nl", "ja", "ko"].includes(detected)) return detected;
+  if (/[پچژگکی]/.test(text)) return "fa";
+  return fallback.trim().toLowerCase().split(/[-_]/)[0] || "en";
+}
 
 function readReply(payload: unknown): Reply {
   if (typeof payload !== "object" || payload === null) return { ok: false, code: "failed", retry: true };
   const record = payload as { success?: unknown; text?: unknown; error?: unknown };
-  if (record.success === true && typeof record.text === "string") return { ok: true, text: record.text.trim() };
+  if (record.success === true && typeof record.text === "string") return {
+    ok: true,
+    text: record.text.trim(),
+    language: typeof record.language === "string" ? record.language : "",
+  };
   const detail = typeof record.error === "object" && record.error !== null ? (record.error as { code?: unknown; retryable?: unknown }) : null;
   const serverCode = typeof detail?.code === "string" ? detail.code : "";
   if (serverCode === "RATE_LIMITED") return { ok: false, code: "rate_limited", retry: false };
@@ -152,6 +165,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const cloudPreviewChunksRef = useRef<Blob[]>([]);
   const cloudPreviewActiveRef = useRef(false);
   const pendingRef = useRef<PendingRecording | null>(null);
+  const detectedLanguageRef = useRef("");
 
   const onTextRef = useRef(options.onText);
   const onInterimTextRef = useRef(options.onInterimText);
@@ -214,7 +228,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
             if (session !== sessionRef.current || !isRecordingRef.current) continue;
             if (result.kind === "reply" && result.reply.ok && result.reply.text) {
-              const detectedLanguage = /[\u0600-\u06FF]/.test(result.reply.text) ? "fa" : "en";
+              const detectedLanguage = normalizeDetectedLanguage(result.reply.language, languageRef.current || "fa", result.reply.text);
               previewSegments.push(normalizeTranscript(result.reply.text, detectedLanguage));
               onInterimTextRef.current?.(previewSegments.join(" ").slice(-4000));
             }
@@ -389,6 +403,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     let text = "";
     let serviceSaidRetry = false;
     let context = "";
+    detectedLanguageRef.current = "";
 
     try {
       const getContext = getContextRef.current;
@@ -408,7 +423,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
           if (session !== sessionRef.current) return;
           let retryable = false;
           if (result.kind === "network") { code = "network"; retryable = true; }
-          else if (result.reply.ok) { code = null; text = result.reply.text; break; }
+          else if (result.reply.ok) { code = null; text = result.reply.text; detectedLanguageRef.current = result.reply.language; break; }
           else { code = result.reply.code; retryable = result.reply.retry; }
           serviceSaidRetry = retryable;
           if (!retryable || !mayTryAgain(attempt, Date.now() - startedAt)) break;
@@ -424,7 +439,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     if (onInterimTextRef.current) onInterimTextRef.current("");
     if (code) { setError(code); return; }
-    const transcriptLanguage = /[پچژگکی]/.test(text) ? "fa" : languageRef.current;
+    const transcriptLanguage = normalizeDetectedLanguage(detectedLanguageRef.current, languageRef.current, text);
+    detectedLanguageRef.current = "";
     const cleaned = normalizeTranscript(text, transcriptLanguage);
     if (!cleaned) { setError("no_speech"); return; }
     onTextRef.current(cleaned, text);
