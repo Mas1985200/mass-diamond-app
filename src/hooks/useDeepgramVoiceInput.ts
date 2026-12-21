@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { createDeepgramListenUrl } from "../features/voice/deepgramConfig";
+import { parseFluxTurnMessage } from "../features/voice/fluxTurn";
 
 type VoiceState = "idle" | "connecting" | "recording" | "transcribing";
 
@@ -14,15 +15,6 @@ interface DeepgramVoiceOptions {
 interface TokenResponse {
   token?: string;
   error?: string;
-}
-
-interface FluxTurnMessage {
-  type?: string;
-  event?: string;
-  transcript?: string;
-  turn_index?: number;
-  description?: string;
-  err_msg?: string;
 }
 
 const WORKLET_URL = "/workers/deepgram-pcm-processor.js";
@@ -166,37 +158,31 @@ export function useDeepgramVoiceInput({
       socket.addEventListener("message", (event: MessageEvent<string>) => {
         if (socketRef.current !== socket || !activeRef.current) return;
         try {
-          const message = JSON.parse(event.data) as FluxTurnMessage;
-          if (message.type === "Error") {
+          const parsed = parseFluxTurnMessage(
+            JSON.parse(event.data) as unknown,
+            lastCompletedTurnRef.current,
+          );
+          if (parsed.kind === "error") {
             cleanup(true);
             setError("موتور تشخیص گفتار خطا داد. دوباره تلاش کن.");
             return;
           }
-          if (message.type !== "TurnInfo") return;
-
-          if (message.event === "StartOfTurn") {
+          if (parsed.kind === "start") {
             setState("recording");
             onInterimTextRef.current?.("");
             onSpeechStartedRef.current?.();
             return;
           }
-
-          if (message.event === "Update") {
+          if (parsed.kind === "update") {
             setState("recording");
-            onInterimTextRef.current?.(message.transcript?.trim() ?? "");
+            onInterimTextRef.current?.(parsed.transcript);
             return;
           }
-
-          if (message.event === "EndOfTurn") {
-            const turnIndex = typeof message.turn_index === "number"
-              ? message.turn_index
-              : lastCompletedTurnRef.current + 1;
-            if (turnIndex <= lastCompletedTurnRef.current) return;
-            lastCompletedTurnRef.current = turnIndex;
-            const transcript = message.transcript?.trim() ?? "";
+          if (parsed.kind === "end") {
+            lastCompletedTurnRef.current = parsed.turnIndex;
             onInterimTextRef.current?.("");
             setState("recording");
-            if (transcript) onTextRef.current(transcript);
+            if (parsed.transcript) onTextRef.current(parsed.transcript);
           }
         } catch {
           // Ignore malformed provider frames; the stream remains active.
