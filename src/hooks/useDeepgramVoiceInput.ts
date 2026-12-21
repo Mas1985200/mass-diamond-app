@@ -40,6 +40,7 @@ export function useDeepgramVoiceInput({
   const finalTranscriptRef = useRef("");
   const activeRef = useRef(false);
   const finishingRef = useRef(false);
+  const attemptRef = useRef(0);
   const onTextRef = useRef(onText);
   const onInterimTextRef = useRef(onInterimText);
 
@@ -94,6 +95,7 @@ export function useDeepgramVoiceInput({
   }, [cleanup]);
 
   const cancel = useCallback((): void => {
+    attemptRef.current += 1;
     finalTranscriptRef.current = "";
     cleanup(true);
     onInterimTextRef.current?.("");
@@ -114,6 +116,7 @@ export function useDeepgramVoiceInput({
 
   const start = useCallback(async (): Promise<boolean> => {
     if (activeRef.current || state !== "idle") return false;
+    const attempt = ++attemptRef.current;
     setError("");
     finalTranscriptRef.current = "";
     setState("connecting");
@@ -126,6 +129,7 @@ export function useDeepgramVoiceInput({
       const { data, error: tokenError } = await supabase.functions.invoke<TokenResponse>("deepgram-token", {
         method: "POST",
       });
+      if (attempt !== attemptRef.current) return false;
       if (tokenError || !data?.token) {
         const code = data?.error;
         if (code === "VOICE_PROVIDER_NOT_CONFIGURED") {
@@ -142,6 +146,10 @@ export function useDeepgramVoiceInput({
           autoGainControl: true,
         },
       });
+      if (attempt !== attemptRef.current) {
+        audioStream.getTracks().forEach((track) => track.stop());
+        return false;
+      }
       streamRef.current = audioStream;
 
       const params = new URLSearchParams({
@@ -166,7 +174,7 @@ export function useDeepgramVoiceInput({
         socket.addEventListener("error", () => { window.clearTimeout(timeout); reject(new Error("اتصال زنده به موتور گفتار ناموفق بود.")); }, { once: true });
       });
 
-      if (socketRef.current !== socket) throw new Error("جلسهٔ صوتی لغو شد.");
+      if (attempt !== attemptRef.current || socketRef.current !== socket) throw new Error("جلسهٔ صوتی لغو شد.");
 
       socket.addEventListener("message", (event: MessageEvent<string>) => {
         if (socketRef.current !== socket || !activeRef.current) return;
@@ -202,6 +210,10 @@ export function useDeepgramVoiceInput({
       const audioContext = new AudioContext();
       contextRef.current = audioContext;
       await audioContext.audioWorklet.addModule(WORKLET_URL);
+      if (attempt !== attemptRef.current) {
+        await audioContext.close();
+        return false;
+      }
       const source = audioContext.createMediaStreamSource(audioStream);
       sourceRef.current = source;
       const worklet = new AudioWorkletNode(audioContext, "deepgram-pcm-processor", {
@@ -229,6 +241,7 @@ export function useDeepgramVoiceInput({
       return true;
     } catch (caught) {
       cleanup(true);
+      if (attempt !== attemptRef.current) return false;
       const message = caught instanceof Error ? caught.message : "تشخیص گفتار شروع نشد.";
       setError(message);
       return false;
