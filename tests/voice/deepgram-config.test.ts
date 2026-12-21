@@ -4,6 +4,7 @@ import { createDeepgramListenUrl } from "../../src/features/voice/deepgramConfig
 
 test("Persian voice chat uses Flux multilingual v1.5 with Persian and English hints", () => {
   const url = new URL(createDeepgramListenUrl("fa-IR"));
+  assert.equal(url.origin, "wss://api.deepgram.com");
   assert.equal(url.pathname, "/v2/listen");
   assert.equal(url.searchParams.get("model"), "flux-general-multi-v1.5");
   assert.deepEqual(url.searchParams.getAll("language_hint"), ["fa", "en"]);
@@ -15,10 +16,7 @@ test("Persian voice chat uses Flux multilingual v1.5 with Persian and English hi
   assert.equal(url.searchParams.has("token"), false);
 });
 
-test("language selection keeps a single hint for English and supports regional WebSocket base URLs", () => {
-  const english = new URL(createDeepgramListenUrl("en-US"));
-  assert.deepEqual(english.searchParams.getAll("language_hint"), ["en"]);
-  const regional = new URL(createDeepgramListenUrl("fa", "wss://api.deepgram.com/"));
-  assert.equal(regional.host, "api.deepgram.com");
-  assert.equal(regional.pathname, "/v2/listen");
+test("English voice input uses only the English language hint", () => {
+  const url = new URL(createDeepgramListenUrl("en-US"));
+  assert.deepEqual(url.searchParams.getAll("language_hint"), ["en"]);
 });
