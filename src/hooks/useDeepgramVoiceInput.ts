@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { createDeepgramListenUrl } from "../features/voice/deepgramConfig";
+import { createDeepgramListenUrl, getDeepgramLanguageHints } from "../features/voice/deepgramConfig";
 import { parseFluxTurnMessage } from "../features/voice/fluxTurn";
 
 type VoiceState = "idle" | "connecting" | "recording" | "transcribing";
@@ -44,6 +44,19 @@ export function useDeepgramVoiceInput({
   useEffect(() => { onTextRef.current = onText; }, [onText]);
   useEffect(() => { onInterimTextRef.current = onInterimText; }, [onInterimText]);
   useEffect(() => { onSpeechStartedRef.current = onSpeechStarted; }, [onSpeechStarted]);
+
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!activeRef.current || socket?.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(JSON.stringify({
+        type: "Configure",
+        language_hints: getDeepgramLanguageHints(language),
+      }));
+    } catch {
+      // A language update must not tear down an otherwise healthy voice session.
+    }
+  }, [language]);
 
   const releaseAudio = useCallback((): void => {
     workletRef.current?.port.close();
