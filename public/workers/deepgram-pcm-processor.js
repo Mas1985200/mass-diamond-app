@@ -5,7 +5,7 @@ class DeepgramPcmProcessor extends AudioWorkletProcessor {
     this.step = sampleRate / this.targetRate;
     this.position = 0;
     this.samples = [];
-    this.output = new Int16Array(1600);
+    this.output = new Int16Array(1280);
     this.outputOffset = 0;
   }
 
