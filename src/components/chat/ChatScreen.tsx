@@ -329,7 +329,7 @@ export default function ChatScreen() {
   const voiceLanguage = language;
   const uiText = CHAT_UI_TEXT[lang];
 
-  const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, reset, setMessageFeedback } = useChat();
+  const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, cancelCurrentResponse, reset, setMessageFeedback } = useChat();
   const [draft, setDraft] = useState("");
   const [voicePreview, setVoicePreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(() => initialModeId(window.location.pathname));
@@ -373,6 +373,7 @@ export default function ChatScreen() {
     getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current),
   });
 
+  const interruptVoiceRef = useRef<() => void>(() => undefined);
   const liveVoice = useDeepgramVoiceInput({
     language: voiceLanguage,
     onText: (text: string): void => {
@@ -382,20 +383,23 @@ export default function ChatScreen() {
       setPendingVoiceText(text);
     },
     onInterimText: (text: string): void => setVoicePreview(text),
+    onSpeechStarted: (): void => interruptVoiceRef.current(),
   });
 
   const speech = useSpeechSynthesis({
-    onFinished: () => {
-      if (!voiceChatEnabledRef.current) return;
-      window.setTimeout(() => {
-        if (voiceChatEnabledRef.current) void liveVoice.start();
-      }, 250);
-    },
+    onFinished: () => undefined,
   });
+
+  interruptVoiceRef.current = (): void => {
+    if (speech.isSpeaking || isSending || isStreaming) {
+      speech.stop();
+      cancelCurrentResponse();
+    }
+  };
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
-  const voiceBusy = voiceChatEnabled ? liveVoice.state !== "idle" : voice.state !== "idle";
+  const voiceBusy = voiceChatEnabled ? liveVoice.state === "connecting" : voice.state !== "idle";
   const liveVoicePreview = Boolean(voicePreview && (voice.state === "recording" || voice.state === "transcribing"));
   const displayedDraft = liveVoicePreview ? `${draft}${draft.trim() ? " " : ""}${voicePreview}` : draft;
 
@@ -625,15 +629,15 @@ export default function ChatScreen() {
             </div>
 
             <p className="mb-3 text-lg font-medium text-text" aria-live="polite">
-              {liveVoice.state === "connecting"
-                ? (language === "fa" ? "دارم به تشخیص گفتار وصل می‌شم…" : "Connecting to live speech…")
-                : liveVoice.state === "recording"
-                  ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
-                  : liveVoice.state === "transcribing" || isSending || isStreaming
-                    ? (language === "fa" ? "دارم فکر می‌کنم…" : "Thinking…")
-                  : speech.isSpeaking
-                    ? (language === "fa" ? "دارم پاسخ می‌دم…" : "Speaking…")
-                    : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
+              {isSending || isStreaming
+                ? (language === "fa" ? "دارم فکر می‌کنم…" : "Thinking…")
+                : speech.isSpeaking
+                  ? (language === "fa" ? "دارم پاسخ می‌دم…" : "Speaking…")
+                  : liveVoice.state === "connecting"
+                    ? (language === "fa" ? "دارم به تشخیص گفتار وصل می‌شم…" : "Connecting to live speech…")
+                    : liveVoice.state === "recording"
+                      ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
+                      : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
             </p>
             <p className="mb-5 max-w-sm text-xs leading-6 text-text-subtle">
               {language === "fa" ? "هر وقت صحبتت تمام شد، کمی مکث کن تا پاسخ بدهم." : "Pause briefly when you finish speaking and I’ll respond."}
