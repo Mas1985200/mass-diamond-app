@@ -32,7 +32,7 @@ Deepgram currently advertises free signup credits; eligibility and remaining cre
 ## Latency and limitations
 
 - Streaming recognition produces interim text while the user is speaking; endpointing is configured for 450 ms, with a 900 ms utterance-end window.
-- This reduces the five-second audio-chunk wait from the old Whisper preview path. It does not guarantee that the complete AI response begins within 2–3 seconds: model generation and local speech synthesis add latency.
+- This removes the five-second audio-chunk wait from the dedicated voice-chat path. It does not guarantee that the complete AI response begins within 2–3 seconds: network, model generation, and local speech synthesis add latency.
 - This remains turn-based: the microphone is released while the answer is spoken and starts again after TTS finishes. Barge-in/full-duplex is not implemented here.
 - This is speech-to-text only. User voice cloning is not included; tiny-ava remains the existing local output voice.
 - The path requires a configured Deepgram account/key and network access. The old microphone flow remains available separately.
@@ -47,3 +47,14 @@ Deepgram currently advertises free signup credits; eligibility and remaining cre
 - [ ] Verify the final transcript is not duplicated and that the microphone is released after each turn.
 - [ ] Measure time-to-first-interim, end-of-turn detection, AI first-token, and first audio playback separately.
 - [ ] Confirm the provider account cannot incur unexpected paid usage before enabling production use.
+
+## Persian voice cloning research (2026-12-21)
+
+Voice cloning is intentionally not wired into the app yet.
+
+- Audio8-Persian-TTS is Apache-2.0 and demonstrates Persian zero-shot voice cloning, but it is a 0.6B-parameter model and depends on a heavier Transformers/PyTorch runtime. It is not a realistic on-device Android replacement for tiny-ava at this stage: https://github.com/ard9/Audio8-Persian-TTS
+- Pocket-TTS Farsi v2 is a smaller 109.5M-parameter CPU model with short-prompt cloning, but its model license is CC-BY-NC-4.0 (non-commercial). It also requires a separate Persian phonemizer; it must not be added to a commercial Mass Diamond build without a different license: https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2
+- ParsVoice XTTS-v2 supports Persian zero-shot cloning from a short reference clip, but its model card states the inherited Coqui Public Model License restricts commercial use: https://huggingface.co/MohammadJRanjbar/ParsVoice-XTTS
+- Current tiny-ava remains the local output voice. It is small and fast, but does not clone the user's voice.
+
+Do not collect or upload a voice sample until a compatible model, licensing, private storage, explicit consent, and deletion workflow are implemented. The future enrollment flow should capture only the sample length required by the selected model, store it privately, allow replacement/deletion, and never expose the raw sample in public chat history.
