@@ -33,8 +33,17 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: "VOICE_PROVIDER_NOT_CONFIGURED" }, 503);
   }
 
+  const region = (Deno.env.get("DEEPGRAM_REGION") ?? "global").toLowerCase();
+  const allowedRegions = new Set(["global", "us", "eu", "au", "in"]);
+  if (!allowedRegions.has(region)) {
+    return json({ error: "VOICE_PROVIDER_NOT_CONFIGURED" }, 503);
+  }
+  const host = region === "global" ? "api.deepgram.com" : `api.${region}.deepgram.com`;
+  const apiBase = `https://${host}`;
+  const websocketBase = `wss://${host}`;
+
   try {
-    const response = await fetch("https://api.deepgram.com/v1/auth/grant", {
+    const response = await fetch(`${apiBase}/v1/auth/grant`, {
       method: "POST",
       headers: {
         Authorization: `Token ${apiKey}`,
@@ -53,7 +62,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return json({ error: "VOICE_TOKEN_UNAVAILABLE" }, 502);
     }
 
-    return json({ token: result.access_token, expiresIn: result.expires_in ?? 60 });
+    return json({ token: result.access_token, expiresIn: result.expires_in ?? 60, websocketBase });
   } catch {
     return json({ error: "VOICE_TOKEN_UNAVAILABLE" }, 502);
   }
