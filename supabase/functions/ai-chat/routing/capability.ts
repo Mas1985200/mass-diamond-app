@@ -38,7 +38,7 @@ const CONTEXT_CHARS = 400;
 // null is the established safe fallback: all useful tools remain available,
 // while paid video-generation tools stay excluded.
 const VIDEO_CONTEXT_PATTERN =
-  /(?:video|film|movie|animation|anime|clip|reel|trailer|shorts?|ویدیو|ویدئو|فیلم|انیمیشن|کلیپ|ریل|تیزر|موشن|فيديو|فيلم|مقطع|انيميشن|animasyon|pel[ií]cula|v[ií]deo|vid[eé]o|film|animation|clip|bande[- ]annonce|видео|фильм|анимац|ролик|動画|ビデオ|映画|동영상|영화)/iu;
+  /(?:video|film|movie|animation|anime|clip|reel|trailer|shorts?|ویدیو|ویدئو|فیلم|انیمیشن|کلیپ|ریل|تیزر|موشن|فيديو|فيلم|مقطع|انيميشن|animasyon|pel[ií]cula|animaci[oó]n|cortometraje|v[ií]deo|vid[eé]o|animation|clip|bande[- ]annonce|видео|фильм|анимац|ролик|视频|影片|电影|动画|短片|動画|ビデオ|映画|동영상|영화|애니메이션|वीडियो|फ़िल्म|फिल्म|चलचित्र|एनीमेशन)/iu;
 
 export function hasVideoContext(messages: readonly AIMessage[]): boolean {
   return messages
