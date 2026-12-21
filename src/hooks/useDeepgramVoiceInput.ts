@@ -115,20 +115,6 @@ export function useDeepgramVoiceInput({
         throw new Error("این مرورگر از ورودی صوتی پیوسته پشتیبانی نمی‌کند.");
       }
 
-      const { data, error: tokenError } = await supabase.functions.invoke<TokenResponse>("deepgram-token", {
-        method: "POST",
-      });
-      if (attempt !== attemptRef.current) return false;
-      if (tokenError || !data?.token) {
-        if (data?.error === "REGIONAL_ENDPOINT_UNAVAILABLE") {
-          throw new Error("مدل زندهٔ فارسی فعلاً فقط از نقطهٔ دسترسی سراسری پشتیبانی می‌کند.");
-        }
-        if (data?.error === "VOICE_PROVIDER_NOT_CONFIGURED") {
-          throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده است.");
-        }
-        throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده یا در دسترس نیست.");
-      }
-
       const audioStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
@@ -142,6 +128,21 @@ export function useDeepgramVoiceInput({
         return false;
       }
       streamRef.current = audioStream;
+
+      // Mint the short-lived token only after the permission prompt has completed.
+      const { data, error: tokenError } = await supabase.functions.invoke<TokenResponse>("deepgram-token", {
+        method: "POST",
+      });
+      if (attempt !== attemptRef.current) return false;
+      if (tokenError || !data?.token) {
+        if (data?.error === "REGIONAL_ENDPOINT_UNAVAILABLE") {
+          throw new Error("مدل زندهٔ فارسی فعلاً فقط از نقطهٔ دسترسی سراسری پشتیبانی می‌کند.");
+        }
+        if (data?.error === "VOICE_PROVIDER_NOT_CONFIGURED") {
+          throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده است.");
+        }
+        throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده یا در دسترس نیست.");
+      }
 
       const socket = new WebSocket(
         createDeepgramListenUrl(language),
