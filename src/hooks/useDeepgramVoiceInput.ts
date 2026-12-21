@@ -92,6 +92,7 @@ export function useDeepgramVoiceInput({
     cleanup(true);
     onInterimTextRef.current?.("");
     if (finalText) onTextRef.current(finalText);
+    else setError("گفتاری تشخیص داده نشد. دوباره صحبت کن.");
   }, [cleanup]);
 
   const cancel = useCallback((): void => {
@@ -230,6 +231,7 @@ export function useDeepgramVoiceInput({
       source.connect(worklet);
       if (audioContext.state === "suspended") await audioContext.resume();
       if (attempt !== attemptRef.current) return false;
+      if (socket.readyState !== WebSocket.OPEN) throw new Error("ارتباط تشخیص زنده قطع شد. دوباره تلاش کن.");
 
       activeRef.current = true;
       setState("recording");
