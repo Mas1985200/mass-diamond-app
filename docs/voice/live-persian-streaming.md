@@ -17,7 +17,7 @@
 4. Verify the function returns a short-lived token only to an authenticated user.
 5. Test the voice chat from the Netlify Deploy Preview over HTTPS.
 
-Deepgram currently advertises free signup credits; eligibility and remaining credit are account-specific. The integration does not add a payment method or authorize paid usage. If the provider account has no remaining credit, transcription may stop until the account owner chooses what to do.
+Deepgram currently advertises free signup credits; eligibility and remaining credit are account-specific. The integration does not add a payment method or authorize paid usage. If billing is enabled on the provider account, charges may apply after free credits are exhausted. Set a strict provider-side usage/spend limit before enabling this for anyone beyond testing. If no credit remains and billing is not enabled, transcription will stop.
 
 ## Consent and privacy
 
