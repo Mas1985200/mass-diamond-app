@@ -355,7 +355,7 @@ export default function ChatScreen() {
   const voiceSpeechCursorRef = useRef(0);
   const voiceSpeechMessageIdRef = useRef<string | null>(null);
   const voiceSpeechPreviousAssistantIdRef = useRef<string | null>(null);
-  const voiceSpeechLanguageRef = useRef(language);
+  const voiceSpeechLanguageRef = useRef<string>(language);
   const voiceSpeechActiveRef = useRef(false);
   const voiceSpeechFinalRef = useRef(false);
   const voiceSpeechPumpRef = useRef<() => void>(() => undefined);
