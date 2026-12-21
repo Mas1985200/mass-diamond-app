@@ -1,0 +1,48 @@
+# Live Persian voice input
+
+## Architecture
+
+- The voice-chat mode streams 16 kHz mono PCM from an AudioWorklet to Deepgram Nova-3 over a browser WebSocket.
+- Persian is requested explicitly with language=fa; partial results update the existing voice UI.
+- Deepgram credentials never enter the browser bundle. The browser requests a 60-second temporary token from the authenticated Supabase Edge Function deepgram-token.
+- The Supabase Edge Function requires JWT verification (verify_jwt=true) and reads DEEPGRAM_API_KEY only from Supabase Function Secrets.
+- Once a final utterance is received, the existing Mass Diamond ai-chat flow generates the answer and the existing local tiny-ava TTS speaks it.
+- The regular microphone button remains on the existing transcription path. Only the dedicated voice-chat mode uses Deepgram.
+
+## Required configuration
+
+1. Create a Deepgram project and API key with permission to grant temporary tokens (Member or higher).
+2. In Supabase Dashboard → Edge Functions → Secrets, add DEEPGRAM_API_KEY. Never put this value in GitHub or frontend environment variables.
+3. Deploy supabase/functions/deepgram-token/index.ts as deepgram-token with JWT verification enabled.
+4. Verify the function returns a short-lived token only to an authenticated user.
+5. Test the voice chat from the Netlify Deploy Preview over HTTPS.
+
+Deepgram currently advertises free signup credits; eligibility and remaining credit are account-specific. The integration does not add a payment method or authorize paid usage. If the provider account has no remaining credit, transcription may stop until the account owner chooses what to do.
+
+## Consent and privacy
+
+- The voice-chat button presents a consent notice before the first Deepgram connection.
+- The notice explains that microphone audio is streamed to an external provider and that provider privacy/retention terms apply.
+- Consent is stored locally so the user is not prompted on every turn. The provider path is not started before consent.
+- No permanent Deepgram API key is sent to the browser. The browser receives only a short-lived token for the WebSocket handshake.
+- Each listening turn is capped at three minutes. The microphone is released after the utterance is finalized or the user stops the turn.
+- The app must not claim that Deepgram audio is never retained; retention depends on the provider account and its current terms/settings.
+
+## Latency and limitations
+
+- Streaming recognition produces interim text while the user is speaking; endpointing is configured for 450 ms, with a 900 ms utterance-end window.
+- This reduces the five-second audio-chunk wait from the old Whisper preview path. It does not guarantee that the complete AI response begins within 2–3 seconds: model generation and local speech synthesis add latency.
+- This remains turn-based: the microphone is released while the answer is spoken and starts again after TTS finishes. Barge-in/full-duplex is not implemented here.
+- This is speech-to-text only. User voice cloning is not included; tiny-ava remains the existing local output voice.
+- The path requires a configured Deepgram account/key and network access. The old microphone flow remains available separately.
+
+## Verification checklist
+
+- [ ] Set the Supabase secret and deploy the function with JWT verification enabled.
+- [ ] Confirm an unauthenticated request is rejected.
+- [ ] Confirm a missing secret returns a safe 503 without leaking provider details.
+- [ ] Test Persian speech in Chrome Android and Firefox Android.
+- [ ] Test short pauses, continuous speech, numbers, names, and Persian/English code-switching.
+- [ ] Verify the final transcript is not duplicated and that the microphone is released after each turn.
+- [ ] Measure time-to-first-interim, end-of-turn detection, AI first-token, and first audio playback separately.
+- [ ] Confirm the provider account cannot incur unexpected paid usage before enabling production use.
