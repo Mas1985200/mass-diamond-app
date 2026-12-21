@@ -137,7 +137,7 @@ export function useDeepgramVoiceInput({
         if (code === "VOICE_PROVIDER_NOT_CONFIGURED") {
           throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده است.");
         }
-        throw new Error("اتصال موتور تشخیص گفتار برقرار نشد. کمی بعد دوباره تلاش کن.");
+        throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده یا در دسترس نیست.");
       }
 
       const audioStream = await navigator.mediaDevices.getUserMedia({
