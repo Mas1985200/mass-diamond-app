@@ -22,7 +22,7 @@ export interface VoiceInput {
   readonly error: VoiceErrorCode | null;
   readonly seconds: number;
   readonly canRetry: boolean;
-  readonly start: () => Promise<void>;
+  readonly start: (options?: { readonly autoStopOnSilence?: boolean }) => Promise<void>;
   readonly stop: () => void;
   readonly cancel: () => void;
   readonly retry: () => void;
@@ -159,6 +159,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const cloudPreviewActiveRef = useRef(false);
   const pendingRef = useRef<PendingRecording | null>(null);
   const detectedLanguageRef = useRef("");
+  const silenceTimerRef = useRef<number | null>(null);
+  const silenceAudioContextRef = useRef<AudioContext | null>(null);
 
   const onTextRef = useRef(options.onText);
   const onInterimTextRef = useRef(options.onInterimText);
@@ -386,6 +388,10 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   const release = useCallback((): void => {
     if (tickRef.current !== null) { window.clearInterval(tickRef.current); tickRef.current = null; }
     if (limitRef.current !== null) { window.clearTimeout(limitRef.current); limitRef.current = null; }
+    if (silenceTimerRef.current !== null) { window.clearInterval(silenceTimerRef.current); silenceTimerRef.current = null; }
+    const audioContext = silenceAudioContextRef.current;
+    silenceAudioContextRef.current = null;
+    if (audioContext && audioContext.state !== "closed") void audioContext.close().catch(() => undefined);
     if (streamRef.current) { streamRef.current.getTracks().forEach((track) => track.stop()); streamRef.current = null; }
   }, []);
 
@@ -545,7 +551,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     }, MAX_RECORD_SECONDS * 1000);
   }, [finish, release, stopLivePreview]);
 
-  const start = useCallback(async (): Promise<void> => {
+  const start = useCallback(async (startOptions?: { readonly autoStopOnSilence?: boolean }): Promise<void> => {
     if (busyRef.current) return;
     if (!isVoiceSupported()) {
       setError("unsupported");
@@ -562,6 +568,51 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     await startMediaRecorder(session);
     if (session === sessionRef.current && isRecordingRef.current && recorderRef.current?.state === "recording") {
       startLivePreview(session);
+      if (startOptions?.autoStopOnSilence) {
+        const stream = streamRef.current;
+        const AudioContextConstructor = window.AudioContext;
+        if (stream && AudioContextConstructor) {
+          try {
+            const audioContext = new AudioContextConstructor();
+            const source = audioContext.createMediaStreamSource(stream);
+            const analyser = audioContext.createAnalyser();
+            analyser.fftSize = 512;
+            source.connect(analyser);
+            silenceAudioContextRef.current = audioContext;
+            const samples = new Uint8Array(analyser.fftSize);
+            let lastVoiceAt = 0;
+            let silenceStartedAt = 0;
+            silenceTimerRef.current = window.setInterval(() => {
+              if (session !== sessionRef.current || !isRecordingRef.current || recorderRef.current?.state !== "recording") {
+                if (silenceTimerRef.current !== null) window.clearInterval(silenceTimerRef.current);
+                silenceTimerRef.current = null;
+                return;
+              }
+              analyser.getByteTimeDomainData(samples);
+              let energy = 0;
+              for (let index = 0; index < samples.length; index += 1) {
+                const sample = (samples[index] - 128) / 128;
+                energy += sample * sample;
+              }
+              const rms = Math.sqrt(energy / samples.length);
+              const now = Date.now();
+              if (rms >= 0.022) {
+                lastVoiceAt = now;
+                silenceStartedAt = 0;
+              } else if (lastVoiceAt > 0) {
+                if (silenceStartedAt === 0) silenceStartedAt = now;
+                if (now - silenceStartedAt >= 1_600 && now - lastVoiceAt >= 1_600) {
+                  if (silenceTimerRef.current !== null) window.clearInterval(silenceTimerRef.current);
+                  silenceTimerRef.current = null;
+                  if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                }
+              }
+            }, 120);
+          } catch {
+            // Voice chat remains usable with the microphone button as a manual turn-end fallback.
+          }
+        }
+      }
     }
   }, [keepPending, startLivePreview, startMediaRecorder]);
 
