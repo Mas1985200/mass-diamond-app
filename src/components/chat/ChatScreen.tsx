@@ -391,10 +391,8 @@ export default function ChatScreen() {
   });
 
   interruptVoiceRef.current = (): void => {
-    if (speech.isSpeaking || isSending || isStreaming) {
-      speech.stop();
-      cancelCurrentResponse();
-    }
+    speech.stop();
+    cancelCurrentResponse();
   };
   
   const cancelVoice = voice.cancel; 
