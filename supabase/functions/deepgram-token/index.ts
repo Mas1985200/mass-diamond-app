@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createRateLimiter } from "../transcribe/usage.ts";
+import { createRateLimiter } from "../_shared/rateLimit.ts";
 
 const tokenRateLimiter = createRateLimiter(60, 10 * 60 * 1000);
 
