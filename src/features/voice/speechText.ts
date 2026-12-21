@@ -14,6 +14,56 @@ export function cleanTextForSpeech(text: string): string {
     .trim();
 }
 
+export interface ReadySpeechChunks {
+  readonly chunks: string[];
+  readonly remainder: string;
+}
+
+/**
+ * Pulls complete, speakable pieces out of a growing assistant response.
+ * Sentence boundaries are preferred; long unpunctuated replies are cut at a
+ * nearby word boundary so voice playback can begin before the full answer ends.
+ */
+export function takeReadySpeechChunks(
+  rawBuffer: string,
+  final = false,
+  maxChars = 120,
+): ReadySpeechChunks {
+  const limit = Number.isFinite(maxChars) ? Math.max(40, Math.floor(maxChars)) : 120;
+  let buffer = cleanTextForSpeech(rawBuffer);
+  const chunks: string[] = [];
+
+  while (buffer) {
+    const sentenceEnd = /[.!?؟。！？](?:\s+|$)/u.exec(buffer);
+    if (sentenceEnd && sentenceEnd.index !== undefined) {
+      const end = sentenceEnd.index + sentenceEnd[0].length;
+      const chunk = buffer.slice(0, end).trim();
+      if (chunk) chunks.push(chunk);
+      buffer = buffer.slice(end).trimStart();
+      continue;
+    }
+
+    if (buffer.length > limit) {
+      const boundary = buffer.lastIndexOf(" ", limit);
+      if (boundary >= Math.floor(limit * 0.55)) {
+        const chunk = buffer.slice(0, boundary).trim();
+        if (chunk) chunks.push(chunk);
+        buffer = buffer.slice(boundary + 1).trimStart();
+        continue;
+      }
+    }
+
+    break;
+  }
+
+  if (final && buffer.trim()) {
+    chunks.push(buffer.trim());
+    buffer = "";
+  }
+
+  return { chunks, remainder: buffer };
+}
+
 export function splitSpeechText(rawText: string, maxChars = 220): string[] {
   const text = cleanTextForSpeech(rawText);
   if (!text) return [];
