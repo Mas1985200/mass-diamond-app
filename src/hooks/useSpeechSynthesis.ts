@@ -104,7 +104,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
           const samples = message.audio instanceof Float32Array ? message.audio : new Float32Array(message.audio as ArrayBuffer);
           const sampleRate = typeof message.sampleRate === "number" ? message.sampleRate : 24_000;
           const buffer = context.createBuffer(1, samples.length, sampleRate);
-          buffer.copyToChannel(samples, 0);
+          buffer.getChannelData(0).set(samples);
           const source = context.createBufferSource();
           source.buffer = buffer;
           source.connect(context.destination);
