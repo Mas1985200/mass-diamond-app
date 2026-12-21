@@ -391,6 +391,8 @@ export default function ChatScreen() {
   });
 
   interruptVoiceRef.current = (): void => {
+    setPendingVoiceText("");
+    voiceChatAwaitingReplyRef.current = false;
     speech.stop();
     cancelCurrentResponse();
   };
