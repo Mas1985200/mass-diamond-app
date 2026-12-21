@@ -200,23 +200,26 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
     try {
       const voices = synthesis.getVoices();
       setState((prev) => {
+        if (prev.engine === "tiny-ava") return { ...prev, voices };
         const shouldResolveAvailability =
           prev.status === "loading-voices" ||
           prev.status === "unsupported-language";
         if (!shouldResolveAvailability) return { ...prev, voices };
 
-        const availability = getSpeechVoiceAvailability(
-          voices,
-          prev.requestedLanguage ?? "",
-        );
+        const requested = prev.requestedLanguage ?? "";
+        const hasNativeVoice = Boolean(selectSpeechVoice(voices, requested));
+        const hasPersianFallback = requested.toLowerCase().split("-")[0] === "fa" && !hasNativeVoice;
+        const availability = getSpeechVoiceAvailability(voices, requested);
         return {
           ...prev,
           voices,
-          status: availability,
+          status: hasPersianFallback ? "ready" : availability,
           error:
-            availability === "unsupported-language"
-              ? "language-not-supported"
-              : null,
+            hasPersianFallback
+              ? null
+              : availability === "unsupported-language"
+                ? "language-not-supported"
+                : null,
           speakingId:
             availability === "unsupported-language" ? null : prev.speakingId,
           isSpeaking:
