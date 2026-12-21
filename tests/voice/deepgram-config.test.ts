@@ -21,7 +21,7 @@ test("language selection keeps the requested language for non-Persian voice inpu
 });
 
 test("regional WebSocket endpoints can be selected without exposing credentials", () => {
-  const url = new URL(createDeepgramListenUrl("fa", "wss://api.eu.deepgram.com"));
+  const url = new URL(createDeepgramListenUrl("fa", "wss://api.eu.deepgram.com/"));
   assert.equal(url.host, "api.eu.deepgram.com");
   assert.equal(url.pathname, "/v1/listen");
   assert.equal(url.searchParams.has("token"), false);
