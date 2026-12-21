@@ -296,6 +296,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       const currentVoices = synthesis?.getVoices() ?? [];
       const voice = synthesis ? selectSpeechVoice(currentVoices, normalized) : null;
       if (!voice && normalized.toLowerCase().split("-")[0] === "fa") {
+        if (tinyRequestIdRef.current !== null) tinyWorkerRef.current?.postMessage({ type: "cancel", id: tinyRequestIdRef.current });
         requestIdRef.current += 1;
         const currentRequestId = requestIdRef.current;
         activeUtteranceRef.current = null;
@@ -366,6 +367,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       const currentRequestId = requestIdRef.current;
       activeUtteranceRef.current = null;
       synthesis.cancel();
+      if (tinyRequestIdRef.current !== null) tinyWorkerRef.current?.postMessage({ type: "cancel", id: tinyRequestIdRef.current });
       clearTinyAudio();
       tinyRequestIdRef.current = null;
       tinyMessageIdRef.current = null;
