@@ -574,11 +574,7 @@ export default function ChatScreen() {
   }, [speech.error, speech.status, voiceChatEnabled, uiText]);
 
   useEffect(() => {
-    if (voiceChatEnabled && liveVoice.error) {
-      voiceChatEnabledRef.current = false;
-      setVoiceChatEnabled(false);
-      setVoiceChatError(liveVoice.error);
-    }
+    if (voiceChatEnabled && liveVoice.error) setVoiceChatError(liveVoice.error);
   }, [liveVoice.error, voiceChatEnabled]);
 
   useEffect(() => {
@@ -615,24 +611,26 @@ export default function ChatScreen() {
 
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
             <div className="relative mb-10 flex h-64 w-64 max-w-[72vw] items-center justify-center">
-              <div className={`absolute inset-5 rounded-full bg-primary/10 blur-3xl ${voice.state === "recording" ? "animate-pulse" : ""}`} />
-              <div className={`absolute inset-7 rounded-full border border-primary/15 ${voice.state === "recording" || speech.isSpeaking ? "animate-ping" : ""}`} />
+              <div className={`absolute inset-5 rounded-full bg-primary/10 blur-3xl ${liveVoice.state === "recording" ? "animate-pulse" : ""}`} />
+              <div className={`absolute inset-7 rounded-full border border-primary/15 ${liveVoice.state === "recording" || speech.isSpeaking ? "animate-ping" : ""}`} />
               <div className="absolute inset-12 rounded-full border border-primary/25" />
-              <div className={`relative flex h-32 w-32 items-center justify-center rounded-full border border-primary/50 bg-[radial-gradient(circle_at_35%_30%,rgba(180,255,215,0.95),rgba(57,255,136,0.65)_28%,rgba(8,55,32,0.96)_72%)] shadow-[0_0_45px_rgba(57,255,136,0.30),inset_0_0_30px_rgba(255,255,255,0.16)] ${voice.state === "recording" || speech.isSpeaking ? "scale-105" : "scale-100"} transition-transform duration-700`}>
+              <div className={`relative flex h-32 w-32 items-center justify-center rounded-full border border-primary/50 bg-[radial-gradient(circle_at_35%_30%,rgba(180,255,215,0.95),rgba(57,255,136,0.65)_28%,rgba(8,55,32,0.96)_72%)] shadow-[0_0_45px_rgba(57,255,136,0.30),inset_0_0_30px_rgba(255,255,255,0.16)] ${liveVoice.state === "recording" || speech.isSpeaking ? "scale-105" : "scale-100"} transition-transform duration-700`}>
                 <div className="h-14 w-14 rounded-full bg-[#eafff2]/70 blur-xl" />
               </div>
               <div className="absolute bottom-3 flex items-center gap-1.5">
                 {[0, 1, 2, 3, 4].map((item) => (
-                  <span key={item} className={`w-1 rounded-full bg-primary/80 ${voice.state === "recording" || speech.isSpeaking ? "animate-pulse" : ""}`} style={{ height: `${8 + (item % 3) * 5}px`, animationDelay: `${item * 110}ms` }} />
+                  <span key={item} className={`w-1 rounded-full bg-primary/80 ${liveVoice.state === "recording" || speech.isSpeaking ? "animate-pulse" : ""}`} style={{ height: `${8 + (item % 3) * 5}px`, animationDelay: `${item * 110}ms` }} />
                 ))}
               </div>
             </div>
 
             <p className="mb-3 text-lg font-medium text-text" aria-live="polite">
-              {voice.state === "recording"
-                ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
-                : voice.state === "transcribing" || isSending || isStreaming
-                  ? (language === "fa" ? "دارم فکر می‌کنم…" : "Thinking…")
+              {liveVoice.state === "connecting"
+                ? (language === "fa" ? "دارم به تشخیص گفتار وصل می‌شم…" : "Connecting to live speech…")
+                : liveVoice.state === "recording"
+                  ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
+                  : liveVoice.state === "transcribing" || isSending || isStreaming
+                    ? (language === "fa" ? "دارم فکر می‌کنم…" : "Thinking…")
                   : speech.isSpeaking
                     ? (language === "fa" ? "دارم پاسخ می‌دم…" : "Speaking…")
                     : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
@@ -660,6 +658,7 @@ export default function ChatScreen() {
                 else if (liveVoice.state === "idle") {
                   speech.unlockAudio();
                   speech.stop();
+                  setVoiceChatError("");
                   void liveVoice.start();
                 }
               }}
