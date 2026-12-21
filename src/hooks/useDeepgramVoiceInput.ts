@@ -8,6 +8,7 @@ interface DeepgramVoiceOptions {
   language: string;
   onText: (text: string) => void;
   onInterimText?: (text: string) => void;
+  onSpeechStarted?: () => void;
 }
 
 interface TokenResponse {
@@ -16,17 +17,23 @@ interface TokenResponse {
   websocketBase?: string;
 }
 
-const WORKLET_URL = "/workers/deepgram-pcm-processor.js";
-const MAX_TURN_MS = 180_000;
-
-function joinTranscript(left: string, right: string): string {
-  return [left.trim(), right.trim()].filter(Boolean).join(" ").replace(/\s+/g, " ");
+interface FluxTurnMessage {
+  type?: string;
+  event?: string;
+  transcript?: string;
+  turn_index?: number;
+  description?: string;
+  err_msg?: string;
 }
+
+const WORKLET_URL = "/workers/deepgram-pcm-processor.js";
+const MAX_SESSION_MS = 10 * 60 * 1000;
 
 export function useDeepgramVoiceInput({
   language,
   onText,
   onInterimText,
+  onSpeechStarted,
 }: DeepgramVoiceOptions) {
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState("");
@@ -35,18 +42,17 @@ export function useDeepgramVoiceInput({
   const contextRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const workletRef = useRef<AudioWorkletNode | null>(null);
-  const keepAliveRef = useRef<number | null>(null);
-  const finalizeTimerRef = useRef<number | null>(null);
-  const maxTurnTimerRef = useRef<number | null>(null);
-  const finalTranscriptRef = useRef("");
+  const sessionTimerRef = useRef<number | null>(null);
+  const lastCompletedTurnRef = useRef(-1);
   const activeRef = useRef(false);
-  const finishingRef = useRef(false);
   const attemptRef = useRef(0);
   const onTextRef = useRef(onText);
   const onInterimTextRef = useRef(onInterimText);
+  const onSpeechStartedRef = useRef(onSpeechStarted);
 
   useEffect(() => { onTextRef.current = onText; }, [onText]);
   useEffect(() => { onInterimTextRef.current = onInterimText; }, [onInterimText]);
+  useEffect(() => { onSpeechStartedRef.current = onSpeechStarted; }, [onSpeechStarted]);
 
   const releaseAudio = useCallback((): void => {
     workletRef.current?.port.close();
@@ -62,70 +68,46 @@ export function useDeepgramVoiceInput({
   }, []);
 
   const clearTimers = useCallback((): void => {
-    if (keepAliveRef.current !== null) window.clearInterval(keepAliveRef.current);
-    if (finalizeTimerRef.current !== null) window.clearTimeout(finalizeTimerRef.current);
-    if (maxTurnTimerRef.current !== null) window.clearTimeout(maxTurnTimerRef.current);
-    keepAliveRef.current = null;
-    finalizeTimerRef.current = null;
-    maxTurnTimerRef.current = null;
+    if (sessionTimerRef.current !== null) window.clearTimeout(sessionTimerRef.current);
+    sessionTimerRef.current = null;
   }, []);
 
-  const cleanup = useCallback((closeSocket: boolean): void => {
+  const cleanup = useCallback((sendCloseMessage: boolean): void => {
     activeRef.current = false;
-    finishingRef.current = false;
     clearTimers();
     releaseAudio();
     const socket = socketRef.current;
     socketRef.current = null;
     if (socket && socket.readyState < WebSocket.CLOSING) {
-      if (closeSocket && socket.readyState === WebSocket.OPEN) {
+      if (sendCloseMessage && socket.readyState === WebSocket.OPEN) {
         try { socket.send(JSON.stringify({ type: "CloseStream" })); } catch { /* socket is closing */ }
       }
-      socket.close(1000, "voice turn finished");
+      socket.close(1000, "voice session finished");
     }
     setState("idle");
+    onInterimTextRef.current?.("");
   }, [clearTimers, releaseAudio]);
 
-  const complete = useCallback((transcript: string): void => {
-    if (!activeRef.current || finishingRef.current) return;
-    finishingRef.current = true;
-    const finalText = transcript.trim();
+  const stop = useCallback((): void => {
     cleanup(true);
-    onInterimTextRef.current?.("");
-    if (finalText) onTextRef.current(finalText);
-    else setError("گفتاری تشخیص داده نشد. دوباره صحبت کن.");
   }, [cleanup]);
 
   const cancel = useCallback((): void => {
     attemptRef.current += 1;
-    finalTranscriptRef.current = "";
     cleanup(true);
-    onInterimTextRef.current?.("");
     setError("");
   }, [cleanup]);
-
-  const stop = useCallback((): void => {
-    const socket = socketRef.current;
-    if (!activeRef.current || finishingRef.current) return;
-    setState("transcribing");
-    if (socket?.readyState === WebSocket.OPEN) {
-      try { socket.send(JSON.stringify({ type: "Finalize" })); } catch { /* close below */ }
-    }
-    finalizeTimerRef.current = window.setTimeout(() => {
-      complete(finalTranscriptRef.current);
-    }, 900);
-  }, [complete]);
 
   const start = useCallback(async (): Promise<boolean> => {
     if (activeRef.current || state !== "idle") return false;
     const attempt = ++attemptRef.current;
     setError("");
-    finalTranscriptRef.current = "";
+    lastCompletedTurnRef.current = -1;
     setState("connecting");
 
     try {
-      if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode || !window.WebSocket) {
-        throw new Error("این مرورگر از ورودی صوتی زنده پشتیبانی نمی‌کند.");
+      if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined" || !window.WebSocket) {
+        throw new Error("این مرورگر از ورودی صوتی پیوسته پشتیبانی نمی‌کند.");
       }
 
       const { data, error: tokenError } = await supabase.functions.invoke<TokenResponse>("deepgram-token", {
@@ -133,8 +115,10 @@ export function useDeepgramVoiceInput({
       });
       if (attempt !== attemptRef.current) return false;
       if (tokenError || !data?.token) {
-        const code = data?.error;
-        if (code === "VOICE_PROVIDER_NOT_CONFIGURED") {
+        if (data?.error === "REGIONAL_ENDPOINT_UNAVAILABLE") {
+          throw new Error("مدل زندهٔ فارسی فعلاً فقط از نقطهٔ دسترسی سراسری پشتیبانی می‌کند.");
+        }
+        if (data?.error === "VOICE_PROVIDER_NOT_CONFIGURED") {
           throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده است.");
         }
         throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده یا در دسترس نیست.");
@@ -154,50 +138,79 @@ export function useDeepgramVoiceInput({
       }
       streamRef.current = audioStream;
 
-      const socket = new WebSocket(createDeepgramListenUrl(language, data.websocketBase), ["bearer", data.token]);
+      const socket = new WebSocket(
+        createDeepgramListenUrl(language, data.websocketBase),
+        ["bearer", data.token],
+      );
       socketRef.current = socket;
 
       await new Promise<void>((resolve, reject) => {
-        const timeout = window.setTimeout(() => reject(new Error("اتصال موتور گفتار بیش از حد طول کشید.")), 12_000);
-        socket.addEventListener("open", () => { window.clearTimeout(timeout); resolve(); }, { once: true });
-        socket.addEventListener("error", () => { window.clearTimeout(timeout); reject(new Error("اتصال زنده به موتور گفتار ناموفق بود.")); }, { once: true });
+        const timeout = window.setTimeout(
+          () => reject(new Error("اتصال موتور گفتار بیش از حد طول کشید.")),
+          12_000,
+        );
+        socket.addEventListener("open", () => {
+          window.clearTimeout(timeout);
+          resolve();
+        }, { once: true });
+        socket.addEventListener("error", () => {
+          window.clearTimeout(timeout);
+          reject(new Error("اتصال زنده به موتور گفتار ناموفق بود."));
+        }, { once: true });
       });
 
-      if (attempt !== attemptRef.current || socketRef.current !== socket) throw new Error("جلسهٔ صوتی لغو شد.");
+      if (attempt !== attemptRef.current || socketRef.current !== socket) {
+        throw new Error("جلسهٔ صوتی لغو شد.");
+      }
 
       socket.addEventListener("message", (event: MessageEvent<string>) => {
         if (socketRef.current !== socket || !activeRef.current) return;
         try {
-          const message = JSON.parse(event.data) as {
-            type?: string;
-            is_final?: boolean;
-            speech_final?: boolean;
-            description?: string;
-            err_msg?: string;
-            channel?: { alternatives?: Array<{ transcript?: string }> };
-          };
+          const message = JSON.parse(event.data) as FluxTurnMessage;
           if (message.type === "Error") {
             cleanup(true);
             setError("موتور تشخیص گفتار خطا داد. دوباره تلاش کن.");
             return;
           }
-          if (message.type !== "Results") return;
-          const transcript = message.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
-          if (message.is_final && transcript) {
-            finalTranscriptRef.current = joinTranscript(finalTranscriptRef.current, transcript);
+          if (message.type !== "TurnInfo") return;
+
+          if (message.event === "StartOfTurn") {
+            setState("recording");
+            onInterimTextRef.current?.("");
+            onSpeechStartedRef.current?.();
+            return;
           }
-          const current = message.is_final
-            ? finalTranscriptRef.current
-            : joinTranscript(finalTranscriptRef.current, transcript);
-          if (current) onInterimTextRef.current?.(current);
-          if (message.speech_final) complete(message.is_final ? finalTranscriptRef.current : joinTranscript(finalTranscriptRef.current, transcript));
+
+          if (message.event === "Update") {
+            setState("recording");
+            onInterimTextRef.current?.(message.transcript?.trim() ?? "");
+            return;
+          }
+
+          if (message.event === "EndOfTurn") {
+            const turnIndex = typeof message.turn_index === "number"
+              ? message.turn_index
+              : lastCompletedTurnRef.current + 1;
+            if (turnIndex <= lastCompletedTurnRef.current) return;
+            lastCompletedTurnRef.current = turnIndex;
+            const transcript = message.transcript?.trim() ?? "";
+            onInterimTextRef.current?.("");
+            setState("recording");
+            if (transcript) onTextRef.current(transcript);
+          }
         } catch {
-          // Ignore malformed provider frames; the connection remains active.
+          // Ignore malformed provider frames; the stream remains active.
         }
       });
 
+      socket.addEventListener("error", () => {
+        if (socketRef.current !== socket || !activeRef.current) return;
+        cleanup(false);
+        setError("ارتباط تشخیص زنده قطع شد. دوباره تلاش کن.");
+      });
+
       socket.addEventListener("close", () => {
-        if (socketRef.current === socket && activeRef.current && !finishingRef.current) {
+        if (socketRef.current === socket && activeRef.current) {
           cleanup(false);
           setError("ارتباط تشخیص زنده قطع شد. دوباره تلاش کن.");
         }
@@ -210,6 +223,7 @@ export function useDeepgramVoiceInput({
         await audioContext.close();
         return false;
       }
+
       const source = audioContext.createMediaStreamSource(audioStream);
       sourceRef.current = source;
       const worklet = new AudioWorkletNode(audioContext, "deepgram-pcm-processor", {
@@ -226,16 +240,16 @@ export function useDeepgramVoiceInput({
       source.connect(worklet);
       if (audioContext.state === "suspended") await audioContext.resume();
       if (attempt !== attemptRef.current) return false;
-      if (socket.readyState !== WebSocket.OPEN) throw new Error("ارتباط تشخیص زنده قطع شد. دوباره تلاش کن.");
+      if (socket.readyState !== WebSocket.OPEN) {
+        throw new Error("ارتباط تشخیص زنده قطع شد. دوباره تلاش کن.");
+      }
 
       activeRef.current = true;
       setState("recording");
-      maxTurnTimerRef.current = window.setTimeout(stop, MAX_TURN_MS);
-      keepAliveRef.current = window.setInterval(() => {
-        if (socket.readyState === WebSocket.OPEN) {
-          try { socket.send(JSON.stringify({ type: "KeepAlive" })); } catch { /* reconnect on close */ }
-        }
-      }, 5_000);
+      sessionTimerRef.current = window.setTimeout(() => {
+        cleanup(true);
+        setError("برای کنترل هزینه، هر جلسهٔ صوتی حداکثر ۱۰ دقیقه است. دوباره شروع کن.");
+      }, MAX_SESSION_MS);
       return true;
     } catch (caught) {
       if (attempt !== attemptRef.current) return false;
@@ -244,14 +258,16 @@ export function useDeepgramVoiceInput({
       setError(message);
       return false;
     }
-  }, [cleanup, complete, language, state, stop]);
+  }, [cleanup, language, state]);
 
   useEffect(() => () => cleanup(true), [cleanup]);
 
   return {
     state,
     error,
-    supported: typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof AudioWorkletNode !== "undefined",
+    supported: typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof AudioWorkletNode !== "undefined",
     livePreviewSupported: true,
     start,
     stop,
