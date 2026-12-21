@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_ATTEMPTS, mayTryAgain, retryPauseMs, shouldKeepRecording } from "../features/voice/retryPolicy";
 import { normalizeTranscript } from "../features/voice/textNormalizer";
+import { normalizeDetectedLanguage } from "../features/voice/transcriptLanguage";
 import { supabase } from "../lib/supabase";
 
 export type VoiceState = "idle" | "recording" | "transcribing";
@@ -98,14 +99,6 @@ function transcribeUrl(): string | null {
 
 type Reply = { readonly ok: true; readonly text: string; readonly language: string } | { readonly ok: false; readonly code: VoiceErrorCode; readonly retry: boolean };
 
-function normalizeDetectedLanguage(value: string, fallback: string, text: string): string {
-  const raw = value.trim().toLowerCase();
-  const aliases: Record<string, string> = { persian: "fa", farsi: "fa", arabic: "ar", english: "en" };
-  const detected = aliases[raw] ?? raw.split(/[-_]/)[0] ?? "";
-  if (["fa", "ar", "en", "zh", "hi", "tr", "fr", "de", "es", "ru", "nl", "ja", "ko"].includes(detected)) return detected;
-  if (/[پچژگکی]/.test(text)) return "fa";
-  return fallback.trim().toLowerCase().split(/[-_]/)[0] || "en";
-}
 
 function readReply(payload: unknown): Reply {
   if (typeof payload !== "object" || payload === null) return { ok: false, code: "failed", retry: true };
