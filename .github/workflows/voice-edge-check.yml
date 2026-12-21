@@ -22,4 +22,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Deepgram token function
-        run: deno check supabase/functions/deepgram-token/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/deepgram-token/index.ts
