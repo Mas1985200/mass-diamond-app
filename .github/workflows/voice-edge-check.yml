@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/functions/deepgram-token/**"
       - "supabase/functions/transcribe/usage.ts"
+      - "supabase/functions/_shared/rateLimit.ts"
       - ".github/workflows/voice-edge-check.yml"
 
 permissions:
