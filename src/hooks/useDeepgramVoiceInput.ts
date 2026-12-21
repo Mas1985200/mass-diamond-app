@@ -172,8 +172,15 @@ export function useDeepgramVoiceInput({
             type?: string;
             is_final?: boolean;
             speech_final?: boolean;
+            description?: string;
+            err_msg?: string;
             channel?: { alternatives?: Array<{ transcript?: string }> };
           };
+          if (message.type === "Error") {
+            cleanup(true);
+            setError("موتور تشخیص گفتار خطا داد. دوباره تلاش کن.");
+            return;
+          }
           if (message.type !== "Results") return;
           const transcript = message.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
           if (message.is_final && transcript) {
