@@ -479,6 +479,7 @@ export default function ChatScreen() {
     if (!text) {
       voiceChatEnabledRef.current = false;
       setVoiceChatEnabled(false);
+      liveVoice.cancel();
       return;
     }
     const speechLanguage = getSpeechLang(text, language);
@@ -486,9 +487,10 @@ export default function ChatScreen() {
     if (!spoken.ok) {
       voiceChatEnabledRef.current = false;
       setVoiceChatEnabled(false);
+      liveVoice.cancel();
       setVoiceChatError(speechLanguage.toLowerCase().startsWith("fa") ? uiText.voiceChatNoPersianVoice : uiText.voicePlaybackError);
     }
-  }, [messages, isSending, isStreaming, voiceBusy, voiceChatEnabled, speech, language, uiText]);
+  }, [messages, isSending, isStreaming, voiceBusy, voiceChatEnabled, speech, language, uiText, liveVoice.cancel]);
 
   const openSheet = () => { if (isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS) return; if (!sheetEntryRef.current) { window.history.pushState({ mdSheet: true }, ""); sheetEntryRef.current = true; } setSheetOpen(true); };
   const closeSheet = useCallback((): void => { setSheetOpen(false); if (sheetEntryRef.current) { sheetEntryRef.current = false; skipPopRef.current = true; window.history.back(); } }, []);
@@ -573,9 +575,10 @@ export default function ChatScreen() {
     if (voiceChatEnabled && speech.status === "error" && speech.error) {
       voiceChatEnabledRef.current = false;
       setVoiceChatEnabled(false);
+      liveVoice.cancel();
       setVoiceChatError(uiText.voicePlaybackError);
     }
-  }, [speech.error, speech.status, voiceChatEnabled, uiText]);
+  }, [speech.error, speech.status, voiceChatEnabled, uiText, liveVoice.cancel]);
 
   useEffect(() => {
     if (voiceChatEnabled && liveVoice.error) setVoiceChatError(liveVoice.error);
@@ -585,13 +588,14 @@ export default function ChatScreen() {
     if (!voiceChatEnabled || speech.status !== "error") return;
     voiceChatEnabledRef.current = false;
     setVoiceChatEnabled(false);
+    liveVoice.cancel();
     voice.cancel();
     setVoiceChatError(
       speech.requestedLanguage?.toLowerCase().startsWith("fa")
         ? uiText.voiceChatNoPersianVoice
         : uiText.voicePlaybackError,
     );
-  }, [speech.status, speech.requestedLanguage, voiceChatEnabled, voice.cancel, uiText]);
+  }, [speech.status, speech.requestedLanguage, voiceChatEnabled, voice.cancel, liveVoice.cancel, uiText]);
 
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
