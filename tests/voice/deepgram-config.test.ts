@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDeepgramListenUrl } from "../../src/features/voice/deepgramConfig.ts";
+import { createDeepgramListenUrl, getDeepgramLanguageHints } from "../../src/features/voice/deepgramConfig.ts";
 
 test("Persian voice chat uses Flux multilingual v1.5 with Persian and English hints", () => {
   const url = new URL(createDeepgramListenUrl("fa-IR"));
@@ -19,4 +19,9 @@ test("Persian voice chat uses Flux multilingual v1.5 with Persian and English hi
 test("English voice input uses only the English language hint", () => {
   const url = new URL(createDeepgramListenUrl("en-US"));
   assert.deepEqual(url.searchParams.getAll("language_hint"), ["en"]);
+});
+
+test("Flux language hints map Chinese locale to the supported simplified code", () => {
+  assert.deepEqual(getDeepgramLanguageHints("zh"), ["zh-CN", "en"]);
+  assert.deepEqual(getDeepgramLanguageHints("de-DE"), ["de", "en"]);
 });
