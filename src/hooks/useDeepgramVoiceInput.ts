@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { createDeepgramListenUrl } from "../features/voice/deepgramConfig";
 
 type VoiceState = "idle" | "connecting" | "recording" | "transcribing";
 
@@ -16,7 +17,6 @@ interface TokenResponse {
 
 const WORKLET_URL = "/workers/deepgram-pcm-processor.js";
 const MAX_TURN_MS = 180_000;
-const DEEPGRAM_URL = "wss://api.deepgram.com/v1/listen";
 
 function joinTranscript(left: string, right: string): string {
   return [left.trim(), right.trim()].filter(Boolean).join(" ").replace(/\s+/g, " ");
@@ -153,20 +153,7 @@ export function useDeepgramVoiceInput({
       }
       streamRef.current = audioStream;
 
-      const params = new URLSearchParams({
-        model: "nova-3",
-        language: language.toLowerCase().startsWith("fa") ? "fa" : language.split("-")[0] || "en",
-        encoding: "linear16",
-        sample_rate: "16000",
-        channels: "1",
-        interim_results: "true",
-        smart_format: "true",
-        punctuate: "true",
-        endpointing: "450",
-        utterance_end_ms: "900",
-        vad_events: "true",
-      });
-      const socket = new WebSocket(`${DEEPGRAM_URL}?${params.toString()}`, ["bearer", data.token]);
+      const socket = new WebSocket(createDeepgramListenUrl(language), ["bearer", data.token]);
       socketRef.current = socket;
 
       await new Promise<void>((resolve, reject) => {
