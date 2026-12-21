@@ -15,6 +15,6 @@ export function createDeepgramListenUrl(language: string, websocketBase = "wss:/
     utterance_end_ms: "1000",
     vad_events: "true",
   });
-  const base = websocketBase.replace(/\\/+$/, "");
+  const base = websocketBase.replace(/\/+$/, "");
   return `${base}/v1/listen?${params.toString()}`;
 }
