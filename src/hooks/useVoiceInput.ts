@@ -638,8 +638,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
                 if (lastVoiceAt > 0) {
                   if (silenceStartedAt === 0) silenceStartedAt = now;
                   if (now - silenceStartedAt >= VOICE_SILENCE_END_MS && now - lastVoiceAt >= VOICE_SILENCE_END_MS) {
-                  if (silenceTimerRef.current !== null) window.clearInterval(silenceTimerRef.current);
-                  silenceTimerRef.current = null;
+                    if (silenceTimerRef.current !== null) window.clearInterval(silenceTimerRef.current);
+                    silenceTimerRef.current = null;
                     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
                   }
                 }
