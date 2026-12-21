@@ -14,7 +14,6 @@ interface DeepgramVoiceOptions {
 interface TokenResponse {
   token?: string;
   error?: string;
-  websocketBase?: string;
 }
 
 interface FluxTurnMessage {
@@ -140,7 +139,7 @@ export function useDeepgramVoiceInput({
       streamRef.current = audioStream;
 
       const socket = new WebSocket(
-        createDeepgramListenUrl(language, data.websocketBase),
+        createDeepgramListenUrl(language),
         ["bearer", data.token],
       );
       socketRef.current = socket;
