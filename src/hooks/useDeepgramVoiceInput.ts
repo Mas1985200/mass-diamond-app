@@ -229,6 +229,7 @@ export function useDeepgramVoiceInput({
       };
       source.connect(worklet);
       if (audioContext.state === "suspended") await audioContext.resume();
+      if (attempt !== attemptRef.current) return false;
 
       activeRef.current = true;
       setState("recording");
@@ -240,8 +241,8 @@ export function useDeepgramVoiceInput({
       }, 5_000);
       return true;
     } catch (caught) {
-      cleanup(true);
       if (attempt !== attemptRef.current) return false;
+      cleanup(true);
       const message = caught instanceof Error ? caught.message : "تشخیص گفتار شروع نشد.";
       setError(message);
       return false;
