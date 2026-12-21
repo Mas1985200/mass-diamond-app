@@ -36,6 +36,7 @@ export interface SpeechOptions {
   rate?: number;
   pitch?: number;
   volume?: number;
+  onFinished?: () => void;
 }
 
 const INITIAL_STATE: SpeechState = {
@@ -263,6 +264,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
             isSpeaking: false,
             isPaused: false,
           }));
+          optionsRef.current.onFinished?.();
         };
 
         utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
