@@ -396,11 +396,27 @@ self.onmessage = async (ev) => {
       let g2pMs = 0, ttsMs = 0, firstAudioMs = null;
       const waves = [], allPhones = [];
 
-      for (let i = 0; i < sents.length; i++) {
+      // Batch nearby sentences into a single ONNX synthesis pass. The former
+      // sentence-by-sentence inference repeatedly paid the TTS model startup
+      // cost and caused long silent gaps on slower phones.
+      const groups = [];
+      let currentGroup = "";
+      for (const sentence of sents) {
+        const candidate = currentGroup ? `${currentGroup} ${sentence}` : sentence;
+        if (currentGroup && candidate.length > 260) {
+          groups.push(currentGroup);
+          currentGroup = sentence;
+        } else {
+          currentGroup = candidate;
+        }
+      }
+      if (currentGroup) groups.push(currentGroup);
+
+      for (let i = 0; i < groups.length; i++) {
         if (cancelledId === id) return;
-        sendStatus(`Streaming chunk ${i + 1} / ${sents.length}...`);
+        sendStatus(`Preparing voice segment ${i + 1} / ${groups.length}...`);
         const t0 = performance.now();
-        const ph = await phonemizeSentence(sents[i]);
+        const ph = await phonemizeSentence(groups[i]);
         g2pMs += performance.now() - t0;
         if (!ph) continue;
 
@@ -420,14 +436,13 @@ self.onmessage = async (ev) => {
         allPhones.push(ph.syms.join(" "));
 
         if (firstAudioMs === null) firstAudioMs = performance.now() - tStart;
-        // Stream chunk immediately to main thread for instant Web Audio playback!
         const chunkCopy = new Float32Array(cleanWave);
         postMessage(
           {
             type: "chunk",
             id,
             index: i,
-            total: sents.length,
+            total: groups.length,
             audio: chunkCopy,
             sampleRate: SAMPLE_RATE,
             ttfbSec: firstAudioMs / 1000,
