@@ -871,8 +871,8 @@ export default function ChatScreen() {
             </p>
             <p className="mb-5 text-xs leading-6 text-text-subtle" dir={language === "fa" ? "rtl" : "ltr"}>
               {language === "fa"
-                ? "این مسیر ممکن است از اعتبار رایگان حساب Deepgram استفاده کند؛ پس از پایان اعتبار، بدون تنظیم اعتبار یا پرداخت در حساب ارائه‌دهنده کار نخواهد کرد. اگر موافق نیستی، می‌توانی از دکمهٔ میکروفون معمولی استفاده کنی."
-                : "This may use free Deepgram credits. Once those credits are exhausted, this path will stop unless the provider account is funded. You can keep using the regular microphone path if you decline."}
+                ? "این مسیر ممکن است از اعتبار رایگان Deepgram استفاده کند. اگر اعتبار تمام شود و صورتحساب حساب ارائه‌دهنده فعال باشد، ممکن است هزینه ایجاد شود؛ Mass Diamond خودش پرداخت را فعال نمی‌کند. اگر نمی‌خواهی صدایت به سرویس بیرونی ارسال شود، از میکروفون معمولی استفاده کن."
+                : "This may use free Deepgram credits. If they run out while billing is enabled on the provider account, charges may apply; Mass Diamond does not enable billing. Decline if you do not want audio sent to an external provider."}
             </p>
             <div className="flex items-center justify-end gap-3">
               <button type="button" onClick={() => setShowVoiceConsent(false)} className="rounded-full border border-white/15 px-4 py-2 text-sm text-text-subtle">{language === "fa" ? "فعلاً نه" : "Not now"}</button>
