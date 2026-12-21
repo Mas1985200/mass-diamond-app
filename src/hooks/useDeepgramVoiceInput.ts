@@ -15,6 +15,7 @@ interface TokenResponse {
 }
 
 const WORKLET_URL = "/workers/deepgram-pcm-processor.js";
+const MAX_TURN_MS = 180_000;
 const DEEPGRAM_URL = "wss://api.deepgram.com/v1/listen";
 
 function joinTranscript(left: string, right: string): string {
@@ -35,6 +36,7 @@ export function useDeepgramVoiceInput({
   const workletRef = useRef<AudioWorkletNode | null>(null);
   const keepAliveRef = useRef<number | null>(null);
   const finalizeTimerRef = useRef<number | null>(null);
+  const maxTurnTimerRef = useRef<number | null>(null);
   const finalTranscriptRef = useRef("");
   const activeRef = useRef(false);
   const finishingRef = useRef(false);
@@ -60,8 +62,10 @@ export function useDeepgramVoiceInput({
   const clearTimers = useCallback((): void => {
     if (keepAliveRef.current !== null) window.clearInterval(keepAliveRef.current);
     if (finalizeTimerRef.current !== null) window.clearTimeout(finalizeTimerRef.current);
+    if (maxTurnTimerRef.current !== null) window.clearTimeout(maxTurnTimerRef.current);
     keepAliveRef.current = null;
     finalizeTimerRef.current = null;
+    maxTurnTimerRef.current = null;
   }, []);
 
   const cleanup = useCallback((closeSocket: boolean): void => {
@@ -182,7 +186,7 @@ export function useDeepgramVoiceInput({
             ? finalTranscriptRef.current
             : joinTranscript(finalTranscriptRef.current, transcript);
           if (current) onInterimTextRef.current?.(current);
-          if (message.speech_final) complete(finalTranscriptRef.current || transcript);
+          if (message.speech_final) complete(joinTranscript(finalTranscriptRef.current, transcript));
         } catch {
           // Ignore malformed provider frames; the connection remains active.
         }
@@ -216,6 +220,7 @@ export function useDeepgramVoiceInput({
 
       activeRef.current = true;
       setState("recording");
+      maxTurnTimerRef.current = window.setTimeout(stop, MAX_TURN_MS);
       keepAliveRef.current = window.setInterval(() => {
         if (socket.readyState === WebSocket.OPEN) {
           try { socket.send(JSON.stringify({ type: "KeepAlive" })); } catch { /* reconnect on close */ }
