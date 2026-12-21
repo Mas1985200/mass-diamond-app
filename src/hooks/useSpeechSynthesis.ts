@@ -65,15 +65,12 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
   const tinyAudioContextRef = useRef<AudioContext | null>(null);
   const tinySourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const tinyNextPlayTimeRef = useRef(0);
-  const tinyFinishTimerRef = useRef<number | null>(null);
+  const tinyDoneRef = useRef(false);
   const tinyRequestIdRef = useRef<number | null>(null);
   const tinyMessageIdRef = useRef<string | null>(null);
 
   const clearTinyAudio = useCallback((): void => {
-    if (tinyFinishTimerRef.current !== null) {
-      window.clearTimeout(tinyFinishTimerRef.current);
-      tinyFinishTimerRef.current = null;
-    }
+    tinyDoneRef.current = false;
     for (const source of tinySourcesRef.current) {
       try { source.stop(); } catch { /* already stopped */ }
     }
@@ -117,6 +114,25 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
           tinySourcesRef.current.push(source);
           source.onended = () => {
             tinySourcesRef.current = tinySourcesRef.current.filter((item) => item !== source);
+            if (
+              tinyDoneRef.current &&
+              tinyRequestIdRef.current === activeId &&
+              tinySourcesRef.current.length === 0
+            ) {
+              tinyRequestIdRef.current = null;
+              tinyMessageIdRef.current = null;
+              tinyDoneRef.current = false;
+              tinyNextPlayTimeRef.current = 0;
+              setState((prev) => ({
+                ...prev,
+                status: "ready",
+                error: null,
+                speakingId: null,
+                isSpeaking: false,
+                isPaused: false,
+              }));
+              optionsRef.current.onFinished?.();
+            }
           };
           setState((prev) => ({
             ...prev,
@@ -133,15 +149,11 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         return;
       }
       if (message.type === "done" && message.id === activeId) {
-        const context = tinyAudioContextRef.current;
-        const waitMs = context ? Math.max(0, (tinyNextPlayTimeRef.current - context.currentTime) * 1000) : 0;
-        if (tinyFinishTimerRef.current !== null) window.clearTimeout(tinyFinishTimerRef.current);
-        tinyFinishTimerRef.current = window.setTimeout(() => {
-          if (tinyRequestIdRef.current !== activeId) return;
-          tinyFinishTimerRef.current = null;
+        tinyDoneRef.current = true;
+        if (tinySourcesRef.current.length === 0) {
           tinyRequestIdRef.current = null;
           tinyMessageIdRef.current = null;
-          tinySourcesRef.current = [];
+          tinyDoneRef.current = false;
           tinyNextPlayTimeRef.current = 0;
           setState((prev) => ({
             ...prev,
@@ -152,7 +164,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
             isPaused: false,
           }));
           optionsRef.current.onFinished?.();
-        }, waitMs + 40);
+        }
         return;
       }
       if (message.type === "error" && message.id === activeId) {
@@ -304,6 +316,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         clearTinyAudio();
         tinyRequestIdRef.current = currentRequestId;
         tinyMessageIdRef.current = messageId;
+        tinyDoneRef.current = false;
         setState((prev) => ({
           ...prev,
           status: "loading-voices",
@@ -488,11 +501,11 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
   );
 
   const unlockAudio = useCallback((): void => {
-    if (typeof window === "undefined" || tinyAudioContextRef.current) return;
+    if (typeof window === "undefined") return;
     const AudioContextConstructor = window.AudioContext;
     if (!AudioContextConstructor) return;
     try {
-      const context = new AudioContextConstructor();
+      const context = tinyAudioContextRef.current ?? new AudioContextConstructor();
       tinyAudioContextRef.current = context;
       if (context.state === "suspended") void context.resume().catch(() => undefined);
     } catch {
