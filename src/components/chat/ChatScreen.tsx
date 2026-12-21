@@ -827,7 +827,7 @@ export default function ChatScreen() {
           {speech.status === "loading-voices" && speech.engine === "tiny-ava" && <p role="status" className="pb-1 text-xs text-text-subtle">{uiText.voiceLoading}</p>}
           {speech.engine === "tiny-ava" && <p className="pb-1 text-[10px] text-text-subtle">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" target="_blank" rel="noreferrer" className="underline">tiny-ava (Mehdi Allahyari / OncillaAI)</a>.</p>}
           {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{liveVoice.state === "recording" ? "در حال شنیدن زنده؛ هر وقت تمام کنی پاسخ آماده می‌شود." : liveVoice.state === "connecting" ? "در حال اتصال به تشخیص گفتار زنده…" : liveVoice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
-          {voiceBusy && !voice.livePreviewSupported && (
+          {voiceBusy && !voice.livePreviewSupported && !voiceChatEnabled && (
             <p role="status" className="pb-1 text-[11px] leading-5 text-text-subtle">{uiText.livePreviewUnavailable}</p>
           )}
           <div className="relative">
