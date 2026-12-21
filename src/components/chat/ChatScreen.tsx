@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
+import { useDeepgramVoiceInput } from "../../hooks/useDeepgramVoiceInput";
 import { useSpeechSynthesis } from "../../hooks/useSpeechSynthesis";
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
@@ -341,6 +342,10 @@ export default function ChatScreen() {
   const [picked, setPicked] = useState<PickedAnswers | null>(null);
   const [voiceChatEnabled, setVoiceChatEnabled] = useState(false);
   const [voiceChatError, setVoiceChatError] = useState("");
+  const [showVoiceConsent, setShowVoiceConsent] = useState(false);
+  const [deepgramConsentAccepted, setDeepgramConsentAccepted] = useState(() => {
+    try { return window.localStorage.getItem("md.deepgram-voice-consent") === "accepted"; } catch { return false; }
+  });
   const [pendingVoiceText, setPendingVoiceText] = useState("");
   const voiceChatEnabledRef = useRef(false);
   const voiceChatAwaitingReplyRef = useRef(false);
@@ -368,20 +373,29 @@ export default function ChatScreen() {
     getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current),
   });
 
+  const liveVoice = useDeepgramVoiceInput({
+    language: voiceLanguage,
+    onText: (text: string): void => {
+      setVoicePreview("");
+      if (!voiceChatEnabledRef.current) return;
+      voiceChatAwaitingReplyRef.current = true;
+      setPendingVoiceText(text);
+    },
+    onInterimText: (text: string): void => setVoicePreview(text),
+  });
+
   const speech = useSpeechSynthesis({
     onFinished: () => {
       if (!voiceChatEnabledRef.current) return;
-      // useVoiceInput guards duplicate starts internally. Avoid gating on a
-      // React state snapshot because mobile audio events can race state updates.
       window.setTimeout(() => {
-        if (voiceChatEnabledRef.current) void voice.start({ autoStopOnSilence: true });
-      }, 450);
+        if (voiceChatEnabledRef.current) void liveVoice.start();
+      }, 250);
     },
   });
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
-  const voiceBusy = voice.state !== "idle";
+  const voiceBusy = voiceChatEnabled ? liveVoice.state !== "idle" : voice.state !== "idle";
   const liveVoicePreview = Boolean(voicePreview && (voice.state === "recording" || voice.state === "transcribing"));
   const displayedDraft = liveVoicePreview ? `${draft}${draft.trim() ? " " : ""}${voicePreview}` : draft;
 
@@ -492,32 +506,53 @@ export default function ChatScreen() {
     } 
   };
 
-  const toggleVoiceChat = (): void => {
-    const next = !voiceChatEnabledRef.current;
-    voiceChatEnabledRef.current = next;
-    setVoiceChatEnabled(next);
-    setVoiceChatError("");
-    setPendingVoiceText("");
-    voiceChatAwaitingReplyRef.current = false;
-    if (!next) { voice.cancel(); speech.stop(); return; }
-    if (!voice.supported) {
-      voiceChatEnabledRef.current = false;
-      setVoiceChatEnabled(false);
+  const startVoiceChat = (): void => {
+    if (!liveVoice.supported) {
       setVoiceChatError(uiText.livePreviewUnavailable);
       return;
     }
-    voice.clearError();
+    voiceChatEnabledRef.current = true;
+    setVoiceChatEnabled(true);
+    setVoiceChatError("");
+    setPendingVoiceText("");
+    voiceChatAwaitingReplyRef.current = false;
+    liveVoice.clearError();
     speech.unlockAudio();
     speech.stop();
     setVoicePreview("");
-    void voice.start({ autoStopOnSilence: true });
+    void liveVoice.start();
+  };
+
+  const toggleVoiceChat = (): void => {
+    if (voiceChatEnabledRef.current) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      setPendingVoiceText("");
+      voiceChatAwaitingReplyRef.current = false;
+      liveVoice.cancel();
+      voice.cancel();
+      speech.stop();
+      return;
+    }
+    if (!deepgramConsentAccepted) {
+      setShowVoiceConsent(true);
+      return;
+    }
+    startVoiceChat();
+  };
+
+  const acceptVoiceConsent = (): void => {
+    try { window.localStorage.setItem("md.deepgram-voice-consent", "accepted"); } catch { /* Consent remains active for this page session. */ }
+    setDeepgramConsentAccepted(true);
+    setShowVoiceConsent(false);
+    startVoiceChat();
   };
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
-  const handleSignOut = () => { voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
+  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
+  const handleSignOut = () => { voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
 
   useEffect(() => {
     if (voiceChatEnabled && speech.status === "error" && speech.error) {
@@ -528,11 +563,12 @@ export default function ChatScreen() {
   }, [speech.error, speech.status, voiceChatEnabled, uiText]);
 
   useEffect(() => {
-    if (voiceChatEnabled && voice.error) {
+    if (voiceChatEnabled && liveVoice.error) {
       voiceChatEnabledRef.current = false;
       setVoiceChatEnabled(false);
+      setVoiceChatError(liveVoice.error);
     }
-  }, [voice.error, voiceChatEnabled]);
+  }, [liveVoice.error, voiceChatEnabled]);
 
   useEffect(() => {
     if (!voiceChatEnabled || speech.status !== "error") return;
@@ -609,18 +645,18 @@ export default function ChatScreen() {
             <button
               type="button"
               onClick={() => {
-                if (voice.state === "recording") voice.stop();
-                else if (voice.state === "idle") {
+                if (liveVoice.state === "recording") liveVoice.stop();
+                else if (liveVoice.state === "idle") {
                   speech.unlockAudio();
                   speech.stop();
-                  void voice.start({ autoStopOnSilence: true });
+                  void liveVoice.start();
                 }
               }}
-              disabled={voice.state === "transcribing" || isSending || isStreaming}
-              aria-label={voice.state === "recording" ? (language === "fa" ? "توقف شنیدن" : "Stop listening") : (language === "fa" ? "شروع شنیدن" : "Start listening")}
-              className={`flex h-16 w-16 items-center justify-center rounded-full border transition disabled:opacity-40 ${voice.state === "recording" ? "border-red-300/50 bg-red-400/15 text-red-200" : "border-primary/50 bg-primary text-[#03140a] shadow-[0_0_28px_rgba(57,255,136,0.22)]"}`}
+              disabled={liveVoice.state === "connecting" || liveVoice.state === "transcribing" || isSending || isStreaming}
+              aria-label={liveVoice.state === "recording" ? (language === "fa" ? "توقف شنیدن" : "Stop listening") : (language === "fa" ? "شروع شنیدن" : "Start listening")}
+              className={`flex h-16 w-16 items-center justify-center rounded-full border transition disabled:opacity-40 ${liveVoice.state === "recording" ? "border-red-300/50 bg-red-400/15 text-red-200" : "border-primary/50 bg-primary text-[#03140a] shadow-[0_0_28px_rgba(57,255,136,0.22)]"}`}
             >
-              {voice.state === "recording" ? <StopIcon /> : <MicIcon />}
+              {liveVoice.state === "recording" ? <StopIcon /> : <MicIcon />}
             </button>
             <button type="button" onClick={toggleVoiceChat} aria-label={language === "fa" ? "پایان مکالمه صوتی" : "End voice conversation"} className="flex h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 text-sm text-text-subtle transition hover:border-red-400/40 hover:text-red-300">
               {language === "fa" ? "پایان مکالمه" : "End conversation"}
@@ -774,7 +810,7 @@ export default function ChatScreen() {
           {voiceChatError && <p role="alert" className="pb-1 text-xs leading-5 text-amber-300">{voiceChatError}</p>}
           {speech.status === "loading-voices" && speech.engine === "tiny-ava" && <p role="status" className="pb-1 text-xs text-text-subtle">{uiText.voiceLoading}</p>}
           {speech.engine === "tiny-ava" && <p className="pb-1 text-[10px] text-text-subtle">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" target="_blank" rel="noreferrer" className="underline">tiny-ava (Mehdi Allahyari / OncillaAI)</a>.</p>}
-          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{voice.state === "recording" ? "در حال گوش‌دادن؛ بعد از تمام‌شدن صحبت کمی مکث کن تا خودکار ارسال شود." : voice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
+          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{liveVoice.state === "recording" ? "در حال شنیدن زنده؛ هر وقت تمام کنی پاسخ آماده می‌شود." : liveVoice.state === "connecting" ? "در حال اتصال به تشخیص گفتار زنده…" : liveVoice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
           {voiceBusy && !voice.livePreviewSupported && (
             <p role="status" className="pb-1 text-[11px] leading-5 text-text-subtle">{uiText.livePreviewUnavailable}</p>
           )}
@@ -808,6 +844,27 @@ export default function ChatScreen() {
           </div>
         </div>
       </footer>
+      {showVoiceConsent && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-5" role="dialog" aria-modal="true" aria-labelledby="voice-consent-title">
+          <div className="w-full max-w-md rounded-2xl border border-primary/25 bg-[#08110c] p-5 shadow-2xl">
+            <h2 id="voice-consent-title" className="mb-3 text-base font-semibold text-primary">{language === "fa" ? "اجازهٔ تشخیص زندهٔ صدا" : "Live speech recognition consent"}</h2>
+            <p className="mb-3 text-sm leading-7 text-text-subtle" dir={language === "fa" ? "rtl" : "ltr"}>
+              {language === "fa"
+                ? "برای پاسخ سریع‌تر، صدای میکروفون به‌صورت زنده به سرویس Deepgram فرستاده می‌شود تا متن گفتارت را تشخیص دهد. این یعنی پردازش صدا در زیرساخت یک شرکت بیرونی انجام می‌شود و تابع سیاست‌های حریم خصوصی و نگهداری دادهٔ همان سرویس است."
+                : "To reduce response delay, microphone audio is streamed to Deepgram for live transcription. Audio is processed by an external provider and is subject to that provider’s privacy and data-retention terms."}
+            </p>
+            <p className="mb-5 text-xs leading-6 text-text-subtle" dir={language === "fa" ? "rtl" : "ltr"}>
+              {language === "fa"
+                ? "این مسیر ممکن است از اعتبار رایگان حساب Deepgram استفاده کند؛ پس از پایان اعتبار، بدون تنظیم اعتبار یا پرداخت در حساب ارائه‌دهنده کار نخواهد کرد. اگر موافق نیستی، می‌توانی از دکمهٔ میکروفون معمولی استفاده کنی."
+                : "This may use free Deepgram credits. Once those credits are exhausted, this path will stop unless the provider account is funded. You can keep using the regular microphone path if you decline."}
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <button type="button" onClick={() => setShowVoiceConsent(false)} className="rounded-full border border-white/15 px-4 py-2 text-sm text-text-subtle">{language === "fa" ? "فعلاً نه" : "Not now"}</button>
+              <button type="button" onClick={acceptVoiceConsent} className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-[#03140a]">{language === "fa" ? "موافقم و ادامه بده" : "Agree and continue"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <AttachSheet open={sheetOpen} onClose={closeSheet} onCamera={handleTakePhoto} onPhotos={handleChoosePhotos} remaining={MAX_PHOTOS - photos.length} />
     </div>
   );
