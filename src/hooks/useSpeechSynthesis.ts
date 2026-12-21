@@ -30,6 +30,7 @@ export interface SpeechState {
   speakingId: string | null;
   isSpeaking: boolean;
   isPaused: boolean;
+  engine: "native" | "tiny-ava" | null;
 }
 
 export interface SpeechOptions {
@@ -47,6 +48,7 @@ const INITIAL_STATE: SpeechState = {
   speakingId: null,
   isSpeaking: false,
   isPaused: false,
+  engine: null,
 };
 
 
@@ -224,7 +226,14 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         status: "unsupported",
         error: "api-unavailable",
       }));
-      return;
+      return () => {
+        tinyWorkerRef.current?.terminate();
+        tinyWorkerRef.current = null;
+        clearTinyAudio();
+        const context = tinyAudioContextRef.current;
+        tinyAudioContextRef.current = null;
+        if (context && context.state !== "closed") void context.close().catch(() => undefined);
+      };
     }
 
     const synthesis = window.speechSynthesis;
@@ -303,6 +312,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
           speakingId: messageId,
           isSpeaking: false,
           isPaused: false,
+          engine: "tiny-ava",
         }));
         try {
           ensureTinyWorker().postMessage({
@@ -364,6 +374,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         speakingId: messageId,
         isSpeaking: false,
         isPaused: false,
+        engine: "native",
       }));
 
       const speakChunk = (index: number): void => {
@@ -469,9 +480,21 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
     []
   );
 
+  const unlockAudio = useCallback((): void => {
+    if (typeof window === "undefined" || tinyAudioContextRef.current) return;
+    const AudioContextConstructor = window.AudioContext;
+    if (!AudioContextConstructor) return;
+    try {
+      const context = new AudioContextConstructor();
+      tinyAudioContextRef.current = context;
+      if (context.state === "suspended") void context.resume().catch(() => undefined);
+    } catch {
+      // Audio will be attempted again when the user explicitly plays a reply.
+    }
+  }, []);
+
   const stop = useCallback(() => {
     const synthesis = synthesisRef.current;
-    const cancelledId = requestIdRef.current;
     requestIdRef.current += 1;
     activeUtteranceRef.current = null;
     synthesis?.cancel();
@@ -486,6 +509,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       speakingId: null,
       isSpeaking: false,
       isPaused: false,
+      engine: null,
     }));
   }, [clearTinyAudio]);
 
@@ -511,6 +535,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
     stop,
     pause,
     resume,
+    unlockAudio,
     refreshVoices,
     isSupported: state.status !== "unsupported" || (typeof Worker !== "undefined" && typeof window !== "undefined" && "AudioContext" in window),
   };
