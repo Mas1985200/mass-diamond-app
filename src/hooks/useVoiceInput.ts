@@ -34,7 +34,9 @@ const MIN_AUDIO_BYTES = 800;
 const AUDIO_BITS_PER_SECOND = 48_000; // Mono speech bitrate keeps 5-minute recordings within the server upload limit.
 const MAX_CONTEXT_SEND_CHARS = 1000;
 const ATTEMPT_TIMEOUT_MS = 45_000;
-const CLOUD_PREVIEW_INTERVAL_MS = 5_000; // About 12 requests/minute, leaving headroom below the transcribe limit.
+const CLOUD_PREVIEW_INTERVAL_MS = 5_000; // Keep the fallback below the transcription endpoint rate limit.
+const VOICE_ACTIVITY_THRESHOLD = 0.012;
+const VOICE_SILENCE_END_MS = 1_100;
 
 const MIME_CANDIDATES: readonly string[] = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
@@ -145,6 +147,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const liveRecognitionRef = useRef<LiveSpeechRecognition | null>(null);
+  const finalSpeechTranscriptRef = useRef("");
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const sessionRef = useRef(0);
@@ -298,10 +301,15 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   // The final text always comes from the server transcription pipeline.
   const startLivePreview = useCallback((session: number): boolean => {
     const requestedLanguage = languageRef.current.trim().toLowerCase().split(/[-_]/)[0] ?? "";
-    if (requestedLanguage === "fa") return startCloudMixedLanguagePreview(session);
-
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    if (!Recognition) { setLivePreviewSupported(false); return false; }
+    // Prefer native streaming recognition when the browser exposes it, including
+    // Persian. The 5-second Whisper preview remains a fallback for Firefox and
+    // other browsers without SpeechRecognition.
+    if (!Recognition) {
+      if (requestedLanguage === "fa") return startCloudMixedLanguagePreview(session);
+      setLivePreviewSupported(false);
+      return false;
+    }
 
     const languageMap: Record<string, string> = {
       fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN",
@@ -318,10 +326,16 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
       recognition.onresult = (event) => {
         if (session !== sessionRef.current || !isRecordingRef.current) return;
         const pieces: string[] = [];
+        const finalPieces: string[] = [];
         for (let index = 0; index < event.results.length; index += 1) {
-          const value = event.results[index]?.[0]?.transcript?.trim();
-          if (value) pieces.push(value);
+          const result = event.results[index];
+          const value = result?.[0]?.transcript?.trim();
+          if (value) {
+            pieces.push(value);
+            if (result.isFinal) finalPieces.push(value);
+          }
         }
+        if (finalPieces.length > 0) finalSpeechTranscriptRef.current = finalPieces.join(" ").trim();
         const preview = pieces.join(" ").trim();
         if (!preview) return;
         // Keep Latin-only interim results too: Persian speakers often switch to
@@ -446,6 +460,8 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   }, [keepPending]);
 
   const finish = useCallback((session: number, mimeType: string): void => {
+    const browserTranscript = finalSpeechTranscriptRef.current.trim();
+    finalSpeechTranscriptRef.current = "";
     stopLivePreview(true);
     release();
     if (session !== sessionRef.current) { chunksRef.current = []; return; }
@@ -456,6 +472,20 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     if (blob.size < MIN_AUDIO_BYTES) {
       onInterimTextRef.current?.("");
       busyRef.current = false; setState("idle"); setSeconds(0); setError("no_speech"); return;
+    }
+    // When the browser supplies a complete Persian recognition result, use it
+    // immediately instead of waiting for a second full-file Whisper request.
+    // Firefox and browsers without Web Speech continue through the Whisper path.
+    if (languageRef.current.toLowerCase().split(/[-_]/)[0] === "fa" && /[\\u0600-\\u06FF]/.test(browserTranscript)) {
+      const cleaned = normalizeTranscript(browserTranscript, "fa");
+      if (cleaned) {
+        busyRef.current = false;
+        setState("idle");
+        setSeconds(0);
+        onInterimTextRef.current?.("");
+        onTextRef.current(cleaned, browserTranscript);
+        return;
+      }
     }
     setState("transcribing");
     void transcribe(session, blob, newRequestId());
@@ -560,6 +590,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
     busyRef.current = true;
     isRecordingRef.current = true;
+    finalSpeechTranscriptRef.current = "";
     setError(null);
     keepPending(null);
 
@@ -583,6 +614,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
             const samples = new Uint8Array(analyser.fftSize);
             let lastVoiceAt = 0;
             let silenceStartedAt = 0;
+            let speechFrames = 0;
             silenceTimerRef.current = window.setInterval(() => {
               if (session !== sessionRef.current || !isRecordingRef.current || recorderRef.current?.state !== "recording") {
                 if (silenceTimerRef.current !== null) window.clearInterval(silenceTimerRef.current);
@@ -597,15 +629,19 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
               }
               const rms = Math.sqrt(energy / samples.length);
               const now = Date.now();
-              if (rms >= 0.022) {
-                lastVoiceAt = now;
+              if (rms >= VOICE_ACTIVITY_THRESHOLD) {
+                speechFrames += 1;
+                if (speechFrames >= 2) lastVoiceAt = now;
                 silenceStartedAt = 0;
-              } else if (lastVoiceAt > 0) {
-                if (silenceStartedAt === 0) silenceStartedAt = now;
-                if (now - silenceStartedAt >= 1_600 && now - lastVoiceAt >= 1_600) {
+              } else {
+                speechFrames = 0;
+                if (lastVoiceAt > 0) {
+                  if (silenceStartedAt === 0) silenceStartedAt = now;
+                  if (now - silenceStartedAt >= VOICE_SILENCE_END_MS && now - lastVoiceAt >= VOICE_SILENCE_END_MS) {
                   if (silenceTimerRef.current !== null) window.clearInterval(silenceTimerRef.current);
                   silenceTimerRef.current = null;
-                  if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                  }
                 }
               }
             }, 120);
@@ -635,6 +671,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
 
   const cancel = useCallback((): void => {
     isRecordingRef.current = false;
+    finalSpeechTranscriptRef.current = "";
     stopLivePreview(true);
     sessionRef.current += 1;
     if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
