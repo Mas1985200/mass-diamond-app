@@ -504,6 +504,7 @@ export default function ChatScreen() {
       setVoiceChatError(uiText.livePreviewUnavailable);
       return;
     }
+    voice.clearError();
     speech.stop();
     setVoicePreview("");
     void voice.start();
