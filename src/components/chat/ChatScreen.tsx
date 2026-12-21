@@ -354,6 +354,7 @@ export default function ChatScreen() {
   const voiceSpeechBufferRef = useRef("");
   const voiceSpeechCursorRef = useRef(0);
   const voiceSpeechMessageIdRef = useRef<string | null>(null);
+  const voiceSpeechPreviousAssistantIdRef = useRef<string | null>(null);
   const voiceSpeechLanguageRef = useRef(language);
   const voiceSpeechActiveRef = useRef(false);
   const voiceSpeechFinalRef = useRef(false);
@@ -407,6 +408,7 @@ export default function ChatScreen() {
     voiceSpeechBufferRef.current = "";
     voiceSpeechCursorRef.current = 0;
     voiceSpeechMessageIdRef.current = null;
+    voiceSpeechPreviousAssistantIdRef.current = null;
     voiceSpeechActiveRef.current = false;
     voiceSpeechFinalRef.current = false;
   };
@@ -510,6 +512,11 @@ export default function ChatScreen() {
       }
     }
 
+    if (voiceChatEnabledRef.current && voiceChatAwaitingReplyRef.current) {
+      voiceSpeechPreviousAssistantIdRef.current =
+        [...messages].reverse().find((message) => message.role === "assistant")?.id ?? null;
+    }
+
     const fix = locationRef.current; 
     if (fix && Date.now() - fix.at > LOCATION_REFRESH_MS) void refreshLocation(); 
     const attached = photos; 
@@ -541,6 +548,8 @@ export default function ChatScreen() {
       }
       return;
     }
+
+    if (latest.id === voiceSpeechPreviousAssistantIdRef.current) return;
 
     if (voiceSpeechMessageIdRef.current !== latest.id) {
       resetVoiceSpeechQueue();
@@ -617,6 +626,7 @@ export default function ChatScreen() {
       setVoiceChatError("");
       setPendingVoiceText("");
       voiceChatAwaitingReplyRef.current = false;
+      resetVoiceSpeechQueue();
       liveVoice.cancel();
       voice.cancel();
       speech.stop();
@@ -644,6 +654,8 @@ export default function ChatScreen() {
     voiceChatEnabledRef.current = false;
     setVoiceChatEnabled(false);
     setPendingVoiceText("");
+    voiceChatAwaitingReplyRef.current = false;
+    resetVoiceSpeechQueue();
     liveVoice.cancel();
     speech.stop();
   };
@@ -658,6 +670,8 @@ export default function ChatScreen() {
     if (voiceChatEnabled && speech.status === "error" && speech.error) {
       voiceChatEnabledRef.current = false;
       setVoiceChatEnabled(false);
+      voiceChatAwaitingReplyRef.current = false;
+      resetVoiceSpeechQueue();
       liveVoice.cancel();
       setVoiceChatError(uiText.voicePlaybackError);
     }
