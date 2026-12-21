@@ -531,6 +531,7 @@ export default function ChatScreen() {
     if (voiceChatEnabledRef.current) {
       voiceChatEnabledRef.current = false;
       setVoiceChatEnabled(false);
+      setVoiceChatError("");
       setPendingVoiceText("");
       voiceChatAwaitingReplyRef.current = false;
       liveVoice.cancel();
@@ -556,6 +557,7 @@ export default function ChatScreen() {
     try { window.localStorage.removeItem("md.deepgram-voice-consent"); } catch { /* Continue with in-memory revocation. */ }
     setDeepgramConsentAccepted(false);
     setShowVoiceConsent(false);
+    setVoiceChatError("");
     voiceChatEnabledRef.current = false;
     setVoiceChatEnabled(false);
     setPendingVoiceText("");
