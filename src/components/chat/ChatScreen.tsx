@@ -371,9 +371,11 @@ export default function ChatScreen() {
   const speech = useSpeechSynthesis({
     onFinished: () => {
       if (!voiceChatEnabledRef.current) return;
+      // useVoiceInput guards duplicate starts internally. Avoid gating on a
+      // React state snapshot because mobile audio events can race state updates.
       window.setTimeout(() => {
-        if (voiceChatEnabledRef.current && voice.state === "idle") void voice.start({ autoStopOnSilence: true });
-      }, 350);
+        if (voiceChatEnabledRef.current) void voice.start({ autoStopOnSilence: true });
+      }, 450);
     },
   });
   
@@ -551,6 +553,82 @@ export default function ChatScreen() {
     <div className="relative flex flex-col overflow-hidden" dir={direction} style={{ height: viewportHeight !== null ? `${viewportHeight}px` : "100dvh", touchAction: NO_PAGE_ZOOM }}>
       <style>{SEARCH_GLOW_CSS}</style>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(57,255,136,0.10),transparent_60%)]" />
+      {voiceChatEnabled && (
+        <section
+          className="absolute inset-0 z-40 flex flex-col bg-[#050907]/[0.98] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]"
+          dir={direction}
+          aria-label={language === "fa" ? "مکالمه صوتی" : "Voice conversation"}
+        >
+          <header className="flex items-center justify-between" dir="ltr">
+            <span className="text-xs font-semibold tracking-[0.22em] text-primary">MASS DIAMOND</span>
+            <button type="button" onClick={toggleVoiceChat} aria-label={language === "fa" ? "پایان مکالمه" : "End conversation"} className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/5 text-text-subtle transition hover:border-primary/40 hover:text-primary">
+              <span className="text-2xl leading-none">×</span>
+            </button>
+          </header>
+
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+            <div className="relative mb-10 flex h-64 w-64 max-w-[72vw] items-center justify-center">
+              <div className={`absolute inset-5 rounded-full bg-primary/10 blur-3xl ${voice.state === "recording" ? "animate-pulse" : ""}`} />
+              <div className={`absolute inset-7 rounded-full border border-primary/15 ${voice.state === "recording" || speech.isSpeaking ? "animate-ping" : ""}`} />
+              <div className="absolute inset-12 rounded-full border border-primary/25" />
+              <div className={`relative flex h-32 w-32 items-center justify-center rounded-full border border-primary/50 bg-[radial-gradient(circle_at_35%_30%,rgba(180,255,215,0.95),rgba(57,255,136,0.65)_28%,rgba(8,55,32,0.96)_72%)] shadow-[0_0_45px_rgba(57,255,136,0.30),inset_0_0_30px_rgba(255,255,255,0.16)] ${voice.state === "recording" || speech.isSpeaking ? "scale-105" : "scale-100"} transition-transform duration-700`}>
+                <div className="h-14 w-14 rounded-full bg-[#eafff2]/70 blur-xl" />
+              </div>
+              <div className="absolute bottom-3 flex items-center gap-1.5">
+                {[0, 1, 2, 3, 4].map((item) => (
+                  <span key={item} className={`w-1 rounded-full bg-primary/80 ${voice.state === "recording" || speech.isSpeaking ? "animate-pulse" : ""}`} style={{ height: `${8 + (item % 3) * 5}px`, animationDelay: `${item * 110}ms` }} />
+                ))}
+              </div>
+            </div>
+
+            <p className="mb-3 text-lg font-medium text-text" aria-live="polite">
+              {voice.state === "recording"
+                ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
+                : voice.state === "transcribing" || isSending || isStreaming
+                  ? (language === "fa" ? "دارم فکر می‌کنم…" : "Thinking…")
+                  : speech.isSpeaking
+                    ? (language === "fa" ? "دارم پاسخ می‌دم…" : "Speaking…")
+                    : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
+            </p>
+            <p className="mb-5 max-w-sm text-xs leading-6 text-text-subtle">
+              {language === "fa" ? "هر وقت صحبتت تمام شد، کمی مکث کن تا پاسخ بدهم." : "Pause briefly when you finish speaking and I’ll respond."}
+            </p>
+
+            {(voicePreview || pendingVoiceText) && (
+              <p className="mb-3 max-h-20 max-w-lg overflow-hidden text-sm leading-6 text-primary/90" dir="auto">{voicePreview || pendingVoiceText}</p>
+            )}
+            {messages.length > 0 && (
+              <p className="max-h-24 max-w-lg overflow-hidden text-sm leading-6 text-text-subtle" dir="auto">
+                {[...messages].reverse().find((message) => message.role === "assistant")?.content ?? ""}
+              </p>
+            )}
+            {voiceChatError && <p role="alert" className="mt-4 text-xs text-amber-300">{voiceChatError}</p>}
+          </div>
+
+          <div className="flex items-center justify-center gap-5">
+            <button
+              type="button"
+              onClick={() => {
+                if (voice.state === "recording") voice.stop();
+                else if (voice.state === "idle") {
+                  speech.unlockAudio();
+                  speech.stop();
+                  void voice.start({ autoStopOnSilence: true });
+                }
+              }}
+              disabled={voice.state === "transcribing" || isSending || isStreaming}
+              aria-label={voice.state === "recording" ? (language === "fa" ? "توقف شنیدن" : "Stop listening") : (language === "fa" ? "شروع شنیدن" : "Start listening")}
+              className={`flex h-16 w-16 items-center justify-center rounded-full border transition disabled:opacity-40 ${voice.state === "recording" ? "border-red-300/50 bg-red-400/15 text-red-200" : "border-primary/50 bg-primary text-[#03140a] shadow-[0_0_28px_rgba(57,255,136,0.22)]"}`}
+            >
+              {voice.state === "recording" ? <StopIcon /> : <MicIcon />}
+            </button>
+            <button type="button" onClick={toggleVoiceChat} aria-label={language === "fa" ? "پایان مکالمه صوتی" : "End voice conversation"} className="flex h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 text-sm text-text-subtle transition hover:border-red-400/40 hover:text-red-300">
+              {language === "fa" ? "پایان مکالمه" : "End conversation"}
+            </button>
+          </div>
+        </section>
+      )}
+
 
       <header className="z-10 flex items-center justify-between px-6 py-2" dir="ltr">
         <button type="button" onClick={handleSignOut} aria-label={uiText.signOut} className="flex h-10 w-10 items-center justify-center rounded-full text-text-subtle transition-colors hover:text-primary"><SignOutIcon /></button>
