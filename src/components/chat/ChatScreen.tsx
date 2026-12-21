@@ -89,7 +89,7 @@ function getSpeechLang(text: string, fallbackLanguage: LanguageCode): string {
   if (/[\u4E00-\u9FFF]/.test(text)) return "zh-CN";
   if (/[\u0900-\u097F]/.test(text)) return "hi-IN";
   if (/[\u0400-\u04FF]/.test(text)) return "ru-RU";
-  if (persianScript || (arabicScript && fallbackLanguage === "fa")) return "fa-IR";
+  if (persianScript || (arabicScript && fallbackLanguage !== "ar")) return "fa-IR";
   if (arabicScript) return "ar-SA";
 
   const languageMap: Record<LanguageCode, string> = {
