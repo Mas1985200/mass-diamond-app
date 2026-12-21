@@ -9,7 +9,9 @@ class DeepgramPcmProcessor extends AudioWorkletProcessor {
     this.outputOffset = 0;
   }
 
-  process(inputs) {
+  process(inputs, outputs) {
+    const output = outputs[0]?.[0];
+    if (output) output.fill(0);
     const channel = inputs[0]?.[0];
     if (!channel || channel.length === 0) return true;
 
