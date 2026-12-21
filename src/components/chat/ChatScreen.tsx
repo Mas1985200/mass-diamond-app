@@ -53,25 +53,25 @@ const CHAT_UI_TEXT = {
     placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
     photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس.` },
     cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی", listen: "شنیدن", pauseListen: "مکث", resumeListen: "ادامه", stopListen: "توقف", like: "مفید بود", dislike: "مفید نبود",
-    voiceNotInstalled: "صدای این زبان روی دستگاه شما نصب نیست.", livePreviewUnavailable: "پیش‌نمایش زنده در این مرورگر در دسترس نیست؛ متن نهایی بعد از توقف ضبط نمایش داده می‌شود.", voiceLoading: "در حال بارگذاری صدای دستگاه…", voicePlaybackError: "پخش صدا در این دستگاه انجام نشد.",
+    voiceNotInstalled: "صدای این زبان روی دستگاه شما نصب نیست.", livePreviewUnavailable: "پیش‌نمایش زنده در این مرورگر در دسترس نیست؛ متن نهایی بعد از توقف ضبط نمایش داده می‌شود.", voiceLoading: "در حال بارگذاری صدای دستگاه…", voicePlaybackError: "پخش صدا در این دستگاه انجام نشد.", voiceChatNoPersianVoice: "صدای فارسی روی این دستگاه در دسترس نیست. برای چت صوتی فارسی، ابتدا صدای فارسی را در تنظیمات تبدیل متن به گفتار گوشی نصب کنید.",
   },
   en: {
     placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
     photoError: { unsupported: "Only images are supported.", unreadable: "Photo could not be read.", limit: `Max ${MAX_PHOTOS} photos.` },
     cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice", listen: "Listen", pauseListen: "Pause", resumeListen: "Resume", stopListen: "Stop", like: "Helpful", dislike: "Not helpful",
-    voiceNotInstalled: "A voice for this language is not installed on this device.", livePreviewUnavailable: "Live preview is unavailable in this browser; the final transcript appears after recording stops.", voiceLoading: "Loading available device voices…", voicePlaybackError: "Audio playback failed on this device.",
+    voiceNotInstalled: "A voice for this language is not installed on this device.", livePreviewUnavailable: "Live preview is unavailable in this browser; the final transcript appears after recording stops.", voiceLoading: "Loading available device voices…", voicePlaybackError: "Audio playback failed on this device.", voiceChatNoPersianVoice: "A Persian device voice is unavailable. Install a Persian text-to-speech voice in your device settings to use Persian voice chat.",
   },
   zh: {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
     cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
-    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "正在加载设备语音…", voicePlaybackError: "此设备无法播放语音。",
+    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "正在加载设备语音…", voicePlaybackError: "此设备无法播放语音。", voiceChatNoPersianVoice: "此设备没有可用的波斯语语音。请先在设备的文字转语音设置中安装波斯语语音。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
     photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
     cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", pauseListen: "रोकें", resumeListen: "जारी रखें", stopListen: "बंद करें", like: "उपयोगी", dislike: "उपयोगी नहीं",
-    voiceNotInstalled: "इस डिवाइस पर इस भाषा की आवाज़ इंस्टॉल नहीं है।", livePreviewUnavailable: "इस ब्राउज़र में लाइव पूर्वावलोकन उपलब्ध नहीं है; रिकॉर्डिंग रुकने के बाद अंतिम पाठ दिखेगा।", voiceLoading: "डिवाइस की आवाज़ें लोड हो रही हैं…", voicePlaybackError: "इस डिवाइस पर ऑडियो नहीं चल सका।",
+    voiceNotInstalled: "इस डिवाइस पर इस भाषा की आवाज़ इंस्टॉल नहीं है।", livePreviewUnavailable: "इस ब्राउज़र में लाइव पूर्वावलोकन उपलब्ध नहीं है; रिकॉर्डिंग रुकने के बाद अंतिम पाठ दिखेगा।", voiceLoading: "डिवाइस की आवाज़ें लोड हो रही हैं…", voicePlaybackError: "इस डिवाइस पर ऑडियो नहीं चल सका।", voiceChatNoPersianVoice: "इस डिवाइस पर फ़ारसी आवाज़ उपलब्ध नहीं है। फ़ारसी वॉइस चैट के लिए डिवाइस की टेक्स्ट-टू-स्पीच सेटिंग में फ़ारसी आवाज़ इंस्टॉल करें।",
   }
 };
 
@@ -339,6 +339,11 @@ export default function ChatScreen() {
   const [isPreparing, setIsPreparing] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [picked, setPicked] = useState<PickedAnswers | null>(null);
+  const [voiceChatEnabled, setVoiceChatEnabled] = useState(false);
+  const [voiceChatError, setVoiceChatError] = useState("");
+  const [pendingVoiceText, setPendingVoiceText] = useState("");
+  const voiceChatEnabledRef = useRef(false);
+  const voiceChatAwaitingReplyRef = useRef(false);
 
   const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
@@ -348,9 +353,14 @@ export default function ChatScreen() {
   const voice = useVoiceInput({
     language: voiceLanguage,
     onText: (text: string): void => {
-      const base = baseDraftRef.current;
-      setDraft(base.trim() ? `${base.trimEnd()} ${text}` : text);
       setVoicePreview("");
+      if (voiceChatEnabledRef.current) {
+        voiceChatAwaitingReplyRef.current = true;
+        setPendingVoiceText(text);
+        return;
+      }
+      const base = baseDraftRef.current;
+      setDraft(base.trim() ? base.trimEnd() + " " + text : text);
     },
     onInterimText: (text: string): void => {
       setVoicePreview(text);
@@ -358,7 +368,14 @@ export default function ChatScreen() {
     getContext: (): string => buildVoiceContext(messagesRef.current, draftRef.current),
   });
 
-  const speech = useSpeechSynthesis();
+  const speech = useSpeechSynthesis({
+    onFinished: () => {
+      if (!voiceChatEnabledRef.current) return;
+      window.setTimeout(() => {
+        if (voiceChatEnabledRef.current && voice.state === "idle") void voice.start();
+      }, 350);
+    },
+  });
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
@@ -426,6 +443,33 @@ export default function ChatScreen() {
     await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); 
   };
 
+  useEffect(() => {
+    if (!pendingVoiceText || voiceBusy || isSending || !voiceChatEnabled) return;
+    const text = pendingVoiceText;
+    setPendingVoiceText("");
+    void submit(text);
+  }, [pendingVoiceText, voiceBusy, isSending, voiceChatEnabled]);
+
+  useEffect(() => {
+    if (!voiceChatEnabled || !voiceChatAwaitingReplyRef.current || isSending || isStreaming || voiceBusy) return;
+    const latest = messages[messages.length - 1];
+    if (!latest || latest.role !== "assistant") return;
+    voiceChatAwaitingReplyRef.current = false;
+    const text = splitAssistantContent(latest.content).filter((part): part is { kind: "text"; text: string } => part.kind === "text").map((part) => part.text).join(" ").trim();
+    if (!text) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      return;
+    }
+    const speechLanguage = getSpeechLang(text, language);
+    const spoken = speech.speak(text, speechLanguage, latest.id);
+    if (!spoken.ok) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      setVoiceChatError(speechLanguage.toLowerCase().startsWith("fa") ? uiText.voiceChatNoPersianVoice : uiText.voicePlaybackError);
+    }
+  }, [messages, isSending, isStreaming, voiceBusy, voiceChatEnabled, speech, language, uiText]);
+
   const openSheet = () => { if (isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS) return; if (!sheetEntryRef.current) { window.history.pushState({ mdSheet: true }, ""); sheetEntryRef.current = true; } setSheetOpen(true); };
   const closeSheet = useCallback((): void => { setSheetOpen(false); if (sheetEntryRef.current) { sheetEntryRef.current = false; skipPopRef.current = true; window.history.back(); } }, []);
   const handleChoosePhotos = () => { closeSheet(); fileInputRef.current?.click(); };
@@ -446,11 +490,37 @@ export default function ChatScreen() {
     } 
   };
 
+  const toggleVoiceChat = (): void => {
+    const next = !voiceChatEnabledRef.current;
+    voiceChatEnabledRef.current = next;
+    setVoiceChatEnabled(next);
+    setVoiceChatError("");
+    setPendingVoiceText("");
+    voiceChatAwaitingReplyRef.current = false;
+    if (!next) { voice.cancel(); speech.stop(); return; }
+    if (!voice.supported) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      setVoiceChatError(uiText.livePreviewUnavailable);
+      return;
+    }
+    speech.stop();
+    setVoicePreview("");
+    void voice.start();
+  };
+
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
-  const handleSignOut = () => { cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
+  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
+  const handleSignOut = () => { voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
+
+  useEffect(() => {
+    if (voiceChatEnabled && voice.error) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+    }
+  }, [voice.error, voiceChatEnabled]);
 
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
@@ -600,6 +670,8 @@ export default function ChatScreen() {
           <PhotoStrip photos={photos} onRemove={handleRemovePhoto} disabled={isPreparing} />
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
+          {voiceChatError && <p role="alert" className="pb-1 text-xs leading-5 text-amber-300">{voiceChatError}</p>}
+          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{voice.state === "recording" ? "در حال گوش‌دادن؛ برای پایان صحبت، میکروفون را لمس کن." : voice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
           {voiceBusy && !voice.livePreviewSupported && (
             <p role="status" className="pb-1 text-[11px] leading-5 text-text-subtle">{uiText.livePreviewUnavailable}</p>
           )}
@@ -628,7 +700,7 @@ export default function ChatScreen() {
             <button type="button" onClick={openSheet} disabled={isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS} aria-label={uiText.attachPhoto} className={`${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`}><PlusIcon /></button>
             <div className="flex items-center gap-2">
               <button type="button" onClick={handleMic} disabled={!voice.supported || isSending || isPreparing || voice.state === "transcribing"} aria-label={micLabel} aria-pressed={voice.state === "recording"} className={micClass}>{voice.state === "recording" ? <StopIcon /> : <MicIcon />}</button>
-              {canSend ? (<button type="button" onClick={() => void handleSend()} aria-label={uiText.send} className="flex h-10 w-[70px] shrink-0 items-center justify-center transition"><img src={SEND_IMAGE_SRC} alt="" draggable={false} className="h-full w-full select-none object-contain" /></button>) : (<button type="button" disabled aria-label={uiText.voiceChat} className={`${ROUND_BUTTON_CLASS} bg-primary text-black`}><WaveIcon /></button>)}
+              {canSend ? (<button type="button" onClick={() => void handleSend()} aria-label={uiText.send} className="flex h-10 w-[70px] shrink-0 items-center justify-center transition"><img src={SEND_IMAGE_SRC} alt="" draggable={false} className="h-full w-full select-none object-contain" /></button>) : (<button type="button" onClick={toggleVoiceChat} aria-label={uiText.voiceChat} aria-pressed={voiceChatEnabled} title={uiText.voiceChat} className={ROUND_BUTTON_CLASS + (voiceChatEnabled ? " bg-primary text-black" : " text-primary hover:border-[rgba(57,255,136,0.4)]")}><WaveIcon /></button>)}
             </div>
           </div>
         </div>
