@@ -53,25 +53,25 @@ const CHAT_UI_TEXT = {
     placeholder: "چطور می‌تونم کمکت کنم؟", back: "بازگشت", signOut: "خروج", retry: "تلاش دوباره", preparingPhoto: "در حال آماده‌سازی عکس…",
     photoError: { unsupported: "فقط فایل عکس قابل پیوست است.", unreadable: "این عکس خوانده نشد.", limit: `حداکثر ${MAX_PHOTOS.toLocaleString("fa-IR")} عکس.` },
     cancelMode: "لغو", goToLast: "آخرین پیام", attachPhoto: "پیوست", send: "ارسال", voiceChat: "صوتی", listen: "شنیدن", pauseListen: "مکث", resumeListen: "ادامه", stopListen: "توقف", like: "مفید بود", dislike: "مفید نبود",
-    voiceNotInstalled: "صدای این زبان روی دستگاه شما نصب نیست.", livePreviewUnavailable: "پیش‌نمایش زنده در این مرورگر در دسترس نیست؛ متن نهایی بعد از توقف ضبط نمایش داده می‌شود.", voiceLoading: "در حال بارگذاری صدای دستگاه…", voicePlaybackError: "پخش صدا در این دستگاه انجام نشد.", voiceChatNoPersianVoice: "صدای فارسی روی این دستگاه در دسترس نیست. برای چت صوتی فارسی، ابتدا صدای فارسی را در تنظیمات تبدیل متن به گفتار گوشی نصب کنید.",
+    voiceNotInstalled: "صدای این زبان روی دستگاه شما نصب نیست.", livePreviewUnavailable: "پیش‌نمایش زنده در این مرورگر در دسترس نیست؛ متن نهایی بعد از توقف ضبط نمایش داده می‌شود.", voiceLoading: "بار اول موتور صدای فارسی حدود ۴۶ مگابایت دانلود و روی گوشی ذخیره می‌شود؛ بعداً آفلاین کار می‌کند.", voicePlaybackError: "پخش صدا در این دستگاه انجام نشد.", voiceChatNoPersianVoice: "بارگذاری موتور صدای فارسی ناموفق بود. اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
   },
   en: {
     placeholder: "How can I help you?", back: "Back", signOut: "Sign out", retry: "Retry", preparingPhoto: "Preparing photo...",
     photoError: { unsupported: "Only images are supported.", unreadable: "Photo could not be read.", limit: `Max ${MAX_PHOTOS} photos.` },
     cancelMode: "Cancel", goToLast: "Last message", attachPhoto: "Attach", send: "Send", voiceChat: "Voice", listen: "Listen", pauseListen: "Pause", resumeListen: "Resume", stopListen: "Stop", like: "Helpful", dislike: "Not helpful",
-    voiceNotInstalled: "A voice for this language is not installed on this device.", livePreviewUnavailable: "Live preview is unavailable in this browser; the final transcript appears after recording stops.", voiceLoading: "Loading available device voices…", voicePlaybackError: "Audio playback failed on this device.", voiceChatNoPersianVoice: "A Persian device voice is unavailable. Install a Persian text-to-speech voice in your device settings to use Persian voice chat.",
+    voiceNotInstalled: "A voice for this language is not installed on this device.", livePreviewUnavailable: "Live preview is unavailable in this browser; the final transcript appears after recording stops.", voiceLoading: "First use downloads the Persian voice model (~46 MB) to this device; it is cached for offline use.", voicePlaybackError: "Audio playback failed on this device.", voiceChatNoPersianVoice: "The Persian voice model could not load. Check your connection and try again.",
   },
   zh: {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
     cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
-    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "正在加载设备语音…", voicePlaybackError: "此设备无法播放语音。", voiceChatNoPersianVoice: "此设备没有可用的波斯语语音。请先在设备的文字转语音设置中安装波斯语语音。",
+    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "首次使用会下载约 46 MB 的波斯语语音模型，并缓存以供离线使用。", voicePlaybackError: "此设备无法播放语音。", voiceChatNoPersianVoice: "波斯语语音模型加载失败，请检查网络后重试。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
     photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
     cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", pauseListen: "रोकें", resumeListen: "जारी रखें", stopListen: "बंद करें", like: "उपयोगी", dislike: "उपयोगी नहीं",
-    voiceNotInstalled: "इस डिवाइस पर इस भाषा की आवाज़ इंस्टॉल नहीं है।", livePreviewUnavailable: "इस ब्राउज़र में लाइव पूर्वावलोकन उपलब्ध नहीं है; रिकॉर्डिंग रुकने के बाद अंतिम पाठ दिखेगा।", voiceLoading: "डिवाइस की आवाज़ें लोड हो रही हैं…", voicePlaybackError: "इस डिवाइस पर ऑडियो नहीं चल सका।", voiceChatNoPersianVoice: "इस डिवाइस पर फ़ारसी आवाज़ उपलब्ध नहीं है। फ़ारसी वॉइस चैट के लिए डिवाइस की टेक्स्ट-टू-स्पीच सेटिंग में फ़ारसी आवाज़ इंस्टॉल करें।",
+    voiceNotInstalled: "इस डिवाइस पर इस भाषा की आवाज़ इंस्टॉल नहीं है।", livePreviewUnavailable: "इस ब्राउज़र में लाइव पूर्वावलोकन उपलब्ध नहीं है; रिकॉर्डिंग रुकने के बाद अंतिम पाठ दिखेगा।", voiceLoading: "पहली बार लगभग 46 MB का फ़ारसी वॉइस मॉडल डाउनलोड होगा और ऑफ़लाइन उपयोग के लिए कैश होगा।", voicePlaybackError: "इस डिवाइस पर ऑडियो नहीं चल सका।", voiceChatNoPersianVoice: "फ़ारसी वॉइस मॉडल लोड नहीं हो सका। नेटवर्क जाँचकर फिर प्रयास करें।",
   }
 };
 
@@ -505,6 +505,7 @@ export default function ChatScreen() {
       return;
     }
     voice.clearError();
+    speech.unlockAudio();
     speech.stop();
     setVoicePreview("");
     void voice.start({ autoStopOnSilence: true });
@@ -515,6 +516,14 @@ export default function ChatScreen() {
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
   const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
   const handleSignOut = () => { voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
+
+  useEffect(() => {
+    if (voiceChatEnabled && speech.status === "error" && speech.error) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      setVoiceChatError(uiText.voicePlaybackError);
+    }
+  }, [speech.error, speech.status, voiceChatEnabled, uiText]);
 
   useEffect(() => {
     if (voiceChatEnabled && voice.error) {
@@ -672,6 +681,8 @@ export default function ChatScreen() {
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           {voiceChatError && <p role="alert" className="pb-1 text-xs leading-5 text-amber-300">{voiceChatError}</p>}
+          {speech.status === "loading-voices" && speech.engine === "tiny-ava" && <p role="status" className="pb-1 text-xs text-text-subtle">{uiText.voiceLoading}</p>}
+          {speech.engine === "tiny-ava" && <p className="pb-1 text-[10px] text-text-subtle">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" target="_blank" rel="noreferrer" className="underline">tiny-ava (Mehdi Allahyari / OncillaAI)</a>.</p>}
           {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{voice.state === "recording" ? "در حال گوش‌دادن؛ بعد از تمام‌شدن صحبت کمی مکث کن تا خودکار ارسال شود." : voice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
           {voiceBusy && !voice.livePreviewSupported && (
             <p role="status" className="pb-1 text-[11px] leading-5 text-text-subtle">{uiText.livePreviewUnavailable}</p>
