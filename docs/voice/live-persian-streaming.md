@@ -1,54 +1,65 @@
-# Live Persian voice input
+# Continuous Persian voice chat
 
 ## Architecture
 
-- The voice-chat mode streams 16 kHz mono PCM from an AudioWorklet to Deepgram Nova-3 over a browser WebSocket.
-- Persian is requested explicitly with language=fa; partial results update the existing voice UI.
-- Deepgram credentials never enter the browser bundle. The browser requests a 60-second temporary token from the authenticated Supabase Edge Function deepgram-token.
-- The Supabase Edge Function requires JWT verification (verify_jwt=true) and reads DEEPGRAM_API_KEY only from Supabase Function Secrets.
-- Once a final utterance is received, the existing Mass Diamond ai-chat flow generates the answer and the existing local tiny-ava TTS speaks it.
-- The regular microphone button remains on the existing transcription path. Only the dedicated voice-chat mode uses Deepgram.
+- The dedicated voice-chat mode uses Deepgram Flux STT multilingual v1.5: model flux-general-multi-v1.5 on the v2/listen WebSocket endpoint.
+- Persian and English are supplied as language hints (fa, en), allowing common Persian/English code-switching.
+- The browser AudioWorklet converts microphone input to 16 kHz mono linear16 PCM and sends 80 ms frames, the chunk size Deepgram recommends for Flux.
+- One WebSocket remains open for the entire voice session, preserving Flux v1.5 cross-turn context.
+- Flux TurnInfo Update events refresh the live transcript; StartOfTurn interrupts active local TTS and cancels an in-progress Mass Diamond chat response; EndOfTurn submits the final transcript to the existing ai-chat flow.
+- The microphone remains active while tiny-ava speaks, so the user can barge in. Browser echo cancellation and noise suppression are enabled; headphones are recommended to reduce speaker echo and false interruptions.
+- The existing local tiny-ava TTS remains the output voice. No user voice cloning is included.
+- The regular one-shot microphone dictation path remains separate on the authenticated server transcription route. Browser-vendor SpeechRecognition is not invoked implicitly.
+
+## Endpoint and regional limitation
+
+- Flux STT v1.5 multilingual is currently available on Deepgram's global endpoint (api.deepgram.com). The versioned v1.5 model is not yet available on EU, IN, or AU regional endpoints.
+- The Edge Function defaults to global and rejects a non-global DEEPGRAM_REGION rather than silently sending audio outside a requested region.
+- If EU-only data residency is mandatory, do not enable this Flux v1.5 path yet. Wait for regional v1.5 availability or choose a separate region-compatible model with its different turn-detection behavior.
+- This limitation is disclosed in the in-app consent dialog.
 
 ## Required configuration
 
 1. Create a Deepgram project and API key with permission to grant temporary tokens (Member or higher).
-2. In Supabase Dashboard → Edge Functions → Secrets, add DEEPGRAM_API_KEY. Never put this value in GitHub or frontend environment variables.
-3. Optionally set DEEPGRAM_REGION to global (default), us, eu, au, or in. For European processing, choose eu.
-4. Deploy supabase/functions/deepgram-token/index.ts as deepgram-token with JWT verification enabled.
-5. Verify the function returns a short-lived token and the configured regional WebSocket base only to an authenticated user.
+2. In Supabase Dashboard → Edge Functions → Secrets, add DEEPGRAM_API_KEY. Keep the key out of GitHub and frontend environment variables.
+3. Leave DEEPGRAM_REGION unset or set it to global. Any regional value currently returns a safe 503.
+4. Deploy supabase/functions/deepgram-token/index.ts as deepgram-token with JWT verification enabled (verify_jwt=true).
+5. Verify the function returns a short-lived token only to authenticated users.
 6. Test the voice chat from the Netlify Deploy Preview over HTTPS.
 
-Deepgram currently advertises free signup credits; eligibility and remaining credit are account-specific. The integration does not add a payment method or authorize paid usage. If billing is enabled on the provider account, charges may apply after free credits are exhausted. Set a strict provider-side usage/spend limit before enabling this for anyone beyond testing. If no credit remains and billing is not enabled, transcription will stop.
+Deepgram advertises free signup credits; eligibility and remaining credit are account-specific. The integration does not add a payment method or authorize paid usage. If billing is enabled on the provider account, charges may apply after free credits are exhausted. Set a strict provider-side spend limit before enabling this for anyone beyond testing.
 
-## Consent and privacy
+## Consent, privacy, and cost controls
 
 - The voice-chat button presents a consent notice before the first Deepgram connection.
-- The notice explains that microphone audio is streamed to an external provider and that provider privacy/retention terms apply.
-- Consent is stored locally so the user is not prompted on every turn. The provider path is not started before consent.
+- The notice explains that audio is streamed continuously, including while the assistant speaks, and that Flux v1.5 currently uses the global endpoint.
+- Consent is stored locally and can be revoked in the voice-chat UI. The provider path is not started before consent.
 - No permanent Deepgram API key is sent to the browser. The browser receives only a short-lived token for the WebSocket handshake.
-- Each listening turn is capped at three minutes. The microphone is released after the utterance is finalized or the user stops the turn.
-- The token endpoint applies a per-user in-memory limit of 60 token grants per 10 minutes, reusing the existing rate-limit helper. This is a warm-instance abuse guard, not a hard global quota: server instances can restart or scale independently.
-- The app must not claim that Deepgram audio is never retained; retention depends on the provider account and its current terms/settings.
+- Each voice session is capped at ten minutes. The microphone is released when the session ends or the user stops it.
+- Token grants are throttled to six per user per ten minutes per warm Edge Function instance. This is an abuse guard, not a durable global quota; instances can restart or scale independently.
+- Add a durable shared usage quota and provider-side spend limit before public rollout.
+- Do not claim that Deepgram audio is never retained; retention depends on the provider account and its current terms/settings.
 
 ## Latency and limitations
 
-- Streaming recognition produces interim text while the user is speaking; endpointing is configured for 450 ms, with a 900 ms utterance-end window.
-- This removes the five-second audio-chunk wait from the dedicated voice-chat path. It does not guarantee that the complete AI response begins within 2–3 seconds: network, model generation, and local speech synthesis add latency.
-- This remains turn-based: the microphone is released while the answer is spoken and starts again after TTS finishes. Barge-in/full-duplex is not implemented here.
-- This is speech-to-text only. User voice cloning is not included; tiny-ava remains the existing local output voice.
-- The path requires a configured Deepgram account/key and network access. The old microphone flow remains available separately.
+- Flux STT provides model-native StartOfTurn and EndOfTurn events. Deepgram reports approximately 260 ms p50 end-of-turn detection at defaults; this is a provider metric, not a guaranteed Mass Diamond end-to-end response time.
+- The current implementation uses EndOfTurn only. EagerEndOfTurn is deliberately not enabled yet because it can trigger extra LLM requests and cost. It can be evaluated after measuring real-device latency.
+- The microphone stays open during TTS and StartOfTurn cancels the current streamed response, but echo can still cause false interruptions on speakerphone. Headphones are recommended.
+- AI generation and local speech synthesis still add latency; the 2–3 second target must be measured on real Android devices.
+- The integration is not yet live: it requires the Deepgram secret and deployment of the new Supabase Edge Function. No production function or Worker has been deployed.
 
 ## Verification checklist
 
 - [ ] Set the Supabase secret and deploy the function with JWT verification enabled.
 - [ ] Confirm an unauthenticated request is rejected.
 - [ ] Confirm a missing secret returns a safe 503 without leaking provider details.
-- [ ] Test Persian speech in Chrome Android and Firefox Android.
-- [ ] Test short pauses, continuous speech, numbers, names, and Persian/English code-switching.
-- [ ] Verify the final transcript is not duplicated and that the microphone is released after each turn.
-- [ ] Measure time-to-first-interim, end-of-turn detection, AI first-token, and first audio playback separately.
-- [ ] Confirm the provider account cannot incur unexpected paid usage before enabling production use.
-- [ ] Add a durable shared quota/usage ledger before public rollout; the in-memory token limiter is not sufficient as the only cost control.
+- [ ] Test Persian speech in Android Chrome and Firefox.
+- [ ] Test Persian/English code-switching, names, numbers, and short replies across several turns.
+- [ ] Verify the same WebSocket remains open across turns and the microphone remains active during TTS.
+- [ ] Speak while the assistant is talking; verify StartOfTurn stops TTS and cancels the current answer without duplicate messages.
+- [ ] Test speakerphone echo and headphones.
+- [ ] Measure time-to-interim, EndOfTurn, first AI token, and first audio playback separately.
+- [ ] Confirm provider-side usage/spend limits before enabling public use.
 
 ## Persian voice cloning research (2026-12-21)
 
@@ -59,4 +70,4 @@ Voice cloning is intentionally not wired into the app yet.
 - ParsVoice XTTS-v2 supports Persian zero-shot cloning from a short reference clip, but its model card states the inherited Coqui Public Model License restricts commercial use: https://huggingface.co/MohammadJRanjbar/ParsVoice-XTTS
 - Current tiny-ava remains the local output voice. It is small and fast, but does not clone the user's voice.
 
-Do not collect or upload a voice sample yet. The future enrollment flow should use the selected model's exact sample requirements (Audio8's current example: 5–10 seconds plus exact transcript), and only after compatible runtime, licensing, private storage, explicit consent, and deletion workflow are implemented. The future enrollment flow should capture only the sample length required by the selected model, store it privately, allow replacement/deletion, and never expose the raw sample in public chat history.
+Do not collect or upload a voice sample yet. The future enrollment flow should use the selected model's exact sample requirements (Audio8's current example: 5–10 seconds plus exact transcript), and only after compatible runtime, licensing, private storage, explicit consent, and deletion workflow are implemented.
