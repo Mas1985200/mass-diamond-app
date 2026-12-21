@@ -33,6 +33,7 @@ export function useDeepgramVoiceInput({
   const contextRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const workletRef = useRef<AudioWorkletNode | null>(null);
+  const muteRef = useRef<GainNode | null>(null);
   const sessionTimerRef = useRef<number | null>(null);
   const lastCompletedTurnRef = useRef(-1);
   const activeRef = useRef(false);
@@ -62,6 +63,8 @@ export function useDeepgramVoiceInput({
     workletRef.current?.port.close();
     workletRef.current?.disconnect();
     sourceRef.current?.disconnect();
+    muteRef.current?.disconnect();
+    muteRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     const context = contextRef.current;
     contextRef.current = null;
@@ -228,7 +231,8 @@ export function useDeepgramVoiceInput({
       sourceRef.current = source;
       const worklet = new AudioWorkletNode(audioContext, "deepgram-pcm-processor", {
         numberOfInputs: 1,
-        numberOfOutputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
         channelCount: 1,
       });
       workletRef.current = worklet;
@@ -237,7 +241,12 @@ export function useDeepgramVoiceInput({
           socket.send(event.data);
         }
       };
+      const mute = audioContext.createGain();
+      mute.gain.value = 0;
+      muteRef.current = mute;
       source.connect(worklet);
+      worklet.connect(mute);
+      mute.connect(audioContext.destination);
       if (audioContext.state === "suspended") await audioContext.resume();
       if (attempt !== attemptRef.current) return false;
       if (socket.readyState !== WebSocket.OPEN) {
