@@ -548,6 +548,17 @@ export default function ChatScreen() {
     startVoiceChat();
   };
 
+  const revokeVoiceConsent = (): void => {
+    try { window.localStorage.removeItem("md.deepgram-voice-consent"); } catch { /* Continue with in-memory revocation. */ }
+    setDeepgramConsentAccepted(false);
+    setShowVoiceConsent(false);
+    voiceChatEnabledRef.current = false;
+    setVoiceChatEnabled(false);
+    setPendingVoiceText("");
+    liveVoice.cancel();
+    speech.stop();
+  };
+
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
@@ -661,6 +672,11 @@ export default function ChatScreen() {
             <button type="button" onClick={toggleVoiceChat} aria-label={language === "fa" ? "پایان مکالمه صوتی" : "End voice conversation"} className="flex h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 text-sm text-text-subtle transition hover:border-red-400/40 hover:text-red-300">
               {language === "fa" ? "پایان مکالمه" : "End conversation"}
             </button>
+            {deepgramConsentAccepted && (
+              <button type="button" onClick={revokeVoiceConsent} className="text-xs text-text-subtle underline underline-offset-4">
+                {language === "fa" ? "لغو اجازهٔ ارسال صدا" : "Revoke audio consent"}
+              </button>
+            )}
           </div>
         </section>
       )}
