@@ -186,7 +186,7 @@ export function useDeepgramVoiceInput({
             ? finalTranscriptRef.current
             : joinTranscript(finalTranscriptRef.current, transcript);
           if (current) onInterimTextRef.current?.(current);
-          if (message.speech_final) complete(joinTranscript(finalTranscriptRef.current, transcript));
+          if (message.speech_final) complete(message.is_final ? finalTranscriptRef.current : joinTranscript(finalTranscriptRef.current, transcript));
         } catch {
           // Ignore malformed provider frames; the connection remains active.
         }
@@ -233,7 +233,7 @@ export function useDeepgramVoiceInput({
       setError(message);
       return false;
     }
-  }, [cleanup, complete, language, state]);
+  }, [cleanup, complete, language, state, stop]);
 
   useEffect(() => () => cleanup(true), [cleanup]);
 
