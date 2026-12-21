@@ -27,6 +27,7 @@ Deepgram currently advertises free signup credits; eligibility and remaining cre
 - Consent is stored locally so the user is not prompted on every turn. The provider path is not started before consent.
 - No permanent Deepgram API key is sent to the browser. The browser receives only a short-lived token for the WebSocket handshake.
 - Each listening turn is capped at three minutes. The microphone is released after the utterance is finalized or the user stops the turn.
+- The token endpoint applies a per-user in-memory limit of 60 token grants per 10 minutes, reusing the existing rate-limit helper. This is a warm-instance abuse guard, not a hard global quota: server instances can restart or scale independently.
 - The app must not claim that Deepgram audio is never retained; retention depends on the provider account and its current terms/settings.
 
 ## Latency and limitations
@@ -47,6 +48,7 @@ Deepgram currently advertises free signup credits; eligibility and remaining cre
 - [ ] Verify the final transcript is not duplicated and that the microphone is released after each turn.
 - [ ] Measure time-to-first-interim, end-of-turn detection, AI first-token, and first audio playback separately.
 - [ ] Confirm the provider account cannot incur unexpected paid usage before enabling production use.
+- [ ] Add a durable shared quota/usage ledger before public rollout; the in-memory token limiter is not sufficient as the only cost control.
 
 ## Persian voice cloning research (2026-12-21)
 
