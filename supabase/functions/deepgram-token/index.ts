@@ -64,7 +64,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: "REGIONAL_ENDPOINT_UNAVAILABLE" }, 503);
   }
   const apiBase = "https://api.deepgram.com";
-  const websocketBase = "wss://api.deepgram.com";
 
   try {
     const response = await fetch(`${apiBase}/v1/auth/grant`, {
@@ -86,7 +85,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return json({ error: "VOICE_TOKEN_UNAVAILABLE" }, 502);
     }
 
-    return json({ token: result.access_token, expiresIn: result.expires_in ?? 60, websocketBase });
+    return json({ token: result.access_token, expiresIn: result.expires_in ?? 60 });
   } catch {
     return json({ error: "VOICE_TOKEN_UNAVAILABLE" }, 502);
   }
