@@ -13,6 +13,7 @@ interface DeepgramVoiceOptions {
 interface TokenResponse {
   token?: string;
   error?: string;
+  websocketBase?: string;
 }
 
 const WORKLET_URL = "/workers/deepgram-pcm-processor.js";
@@ -153,7 +154,7 @@ export function useDeepgramVoiceInput({
       }
       streamRef.current = audioStream;
 
-      const socket = new WebSocket(createDeepgramListenUrl(language), ["bearer", data.token]);
+      const socket = new WebSocket(createDeepgramListenUrl(language, data.websocketBase), ["bearer", data.token]);
       socketRef.current = socket;
 
       await new Promise<void>((resolve, reject) => {
