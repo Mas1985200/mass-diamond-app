@@ -33,6 +33,19 @@ export const ROUTER_TIMEOUT_MS = 3_500;
 const CONTEXT_MESSAGES = 3;
 const CONTEXT_CHARS = 400;
 
+// Only conversations that mention video production or a video-related
+// follow-up need the extra model-based safety router. For every other request,
+// null is the established safe fallback: all useful tools remain available,
+// while paid video-generation tools stay excluded.
+const VIDEO_CONTEXT_PATTERN =
+  /(?:video|film|movie|animation|anime|clip|reel|trailer|shorts?|ویدیو|ویدئو|فیلم|انیمیشن|کلیپ|ریل|تیزر|موشن|فيديو|فيلم|مقطع|انيميشن|animasyon|pel[ií]cula|v[ií]deo|vid[eé]o|film|animation|clip|bande[- ]annonce|видео|фильм|анимац|ролик|動画|ビデオ|映画|동영상|영화)/iu;
+
+export function hasVideoContext(messages: readonly AIMessage[]): boolean {
+  return messages
+    .slice(-CONTEXT_MESSAGES)
+    .some((message) => VIDEO_CONTEXT_PATTERN.test(message.content));
+}
+
 // The only tools each kind of question may use. Single source of truth for
 // both the tool list and the prompt rules, so they can never disagree.
 export const TOOLS_BY_CAPABILITY: Record<Capability, readonly string[]> = {
@@ -298,6 +311,23 @@ export async function routeCapability(
   // The map tool is always forced for these; no model call is needed.
   if (isPlaceQuestion(lastUserText(messages))) {
     return "place";
+  }
+
+  // A second LLM round trip before every ordinary answer added avoidable
+  // latency. Unknown/non-video requests already have a safe, tested fallback:
+  // the full prompt and all non-video tools. Keep the classifier only when the
+  // recent conversation actually mentions video, where its paid-tool guard is
+  // important (including short follow-ups such as "make it brighter").
+  if (!hasVideoContext(messages)) {
+    console.log(
+      JSON.stringify({
+        event: "capability",
+        decision: null,
+        ms: 0,
+        route: "safe_fast_path",
+      }),
+    );
+    return null;
   }
 
   const controller = new AbortController();
