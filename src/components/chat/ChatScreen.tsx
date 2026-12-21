@@ -372,7 +372,7 @@ export default function ChatScreen() {
     onFinished: () => {
       if (!voiceChatEnabledRef.current) return;
       window.setTimeout(() => {
-        if (voiceChatEnabledRef.current && voice.state === "idle") void voice.start();
+        if (voiceChatEnabledRef.current && voice.state === "idle") void voice.start({ autoStopOnSilence: true });
       }, 350);
     },
   });
@@ -507,7 +507,7 @@ export default function ChatScreen() {
     voice.clearError();
     speech.stop();
     setVoicePreview("");
-    void voice.start();
+    void voice.start({ autoStopOnSilence: true });
   };
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
@@ -672,7 +672,7 @@ export default function ChatScreen() {
           {(isPreparing || photoError) && (<p role="status" className="pb-1 text-xs text-text-subtle">{isPreparing ? uiText.preparingPhoto : photoError ? uiText.photoError[photoError] : ""}</p>)}
           <VoiceStatusBar state={voice.state} seconds={voice.seconds} error={voice.error} canRetry={voice.canRetry} onCancel={cancelVoice} onRetry={voice.retry} />
           {voiceChatError && <p role="alert" className="pb-1 text-xs leading-5 text-amber-300">{voiceChatError}</p>}
-          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{voice.state === "recording" ? "در حال گوش‌دادن؛ برای پایان صحبت، میکروفون را لمس کن." : voice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
+          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{voice.state === "recording" ? "در حال گوش‌دادن؛ بعد از تمام‌شدن صحبت کمی مکث کن تا خودکار ارسال شود." : voice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
           {voiceBusy && !voice.livePreviewSupported && (
             <p role="status" className="pb-1 text-[11px] leading-5 text-text-subtle">{uiText.livePreviewUnavailable}</p>
           )}
