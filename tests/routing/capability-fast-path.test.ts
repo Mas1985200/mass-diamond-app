@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   hasVideoContext,
+  needsCapabilityRouter,
   isPlaceQuestion,
   offersTool,
   routeCapability,
@@ -50,6 +51,7 @@ test("video conversations retain the model-based paid-tool safety router", async
     user("برای معرفی فروشگاهم یه ویدیوی تبلیغاتی بساز."),
   ];
   assert.equal(hasVideoContext(messages), true);
+  assert.equal(needsCapabilityRouter(messages), true);
 
   const capability = await routeCapability(
     messages,
