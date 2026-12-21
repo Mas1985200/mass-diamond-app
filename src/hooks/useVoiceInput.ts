@@ -297,78 +297,10 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
     return true;
   }, []);
 
-  // Browser speech recognition is used only for the faint, live preview.
-  // The final text always comes from the server transcription pipeline.
+  // Do not invoke browser-vendor speech recognition without a separate consent.
+  // The standard microphone path keeps its existing authenticated server transcription.
   const startLivePreview = useCallback((session: number): boolean => {
-    const requestedLanguage = languageRef.current.trim().toLowerCase().split(/[-_]/)[0] ?? "";
-    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    // Prefer native streaming recognition when the browser exposes it, including
-    // Persian. The 5-second Whisper preview remains a fallback for Firefox and
-    // other browsers without SpeechRecognition.
-    if (!Recognition) {
-      if (requestedLanguage === "fa") return startCloudMixedLanguagePreview(session);
-      setLivePreviewSupported(false);
-      return false;
-    }
-
-    const languageMap: Record<string, string> = {
-      fa: "fa-IR", en: "en-US", zh: "zh-CN", hi: "hi-IN",
-      ar: "ar-SA", tr: "tr-TR", fr: "fr-FR", de: "de-DE",
-      es: "es-ES", ru: "ru-RU", nl: "nl-NL", ja: "ja-JP",
-    };
-
-    try {
-      const recognition = new Recognition();
-      let previewUnavailable = false;
-      recognition.lang = languageMap[languageRef.current.toLowerCase().split("-")[0] ?? ""] ?? languageRef.current;
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.onresult = (event) => {
-        if (session !== sessionRef.current || !isRecordingRef.current) return;
-        const pieces: string[] = [];
-        const finalPieces: string[] = [];
-        for (let index = 0; index < event.results.length; index += 1) {
-          const result = event.results[index];
-          const value = result?.[0]?.transcript?.trim();
-          if (value) {
-            pieces.push(value);
-            if (result.isFinal) finalPieces.push(value);
-          }
-        }
-        if (finalPieces.length > 0) finalSpeechTranscriptRef.current = finalPieces.join(" ").trim();
-        const preview = pieces.join(" ").trim();
-        if (!preview) return;
-        // Keep Latin-only interim results too: Persian speakers often switch to
-        // English within the same sentence (for example, "سلام, how are you?").
-        // The recognizer is configured for the UI language, but any English
-        // words it does return must not be silently discarded.
-        onInterimTextRef.current?.(normalizeTranscript(preview, languageRef.current));
-      };
-      recognition.onerror = (event) => {
-        // Live preview is best-effort; the independent recorder remains active.
-        if (["not-allowed", "service-not-allowed", "language-not-supported", "network", "aborted"].includes(event.error ?? "")) {
-          previewUnavailable = true;
-          setLivePreviewSupported(false);
-          onInterimTextRef.current?.("");
-        }
-      };
-      recognition.onend = () => {
-        if (previewUnavailable || session !== sessionRef.current || !isRecordingRef.current) return;
-        try { recognition.start(); } catch {
-          previewUnavailable = true;
-          setLivePreviewSupported(false);
-          onInterimTextRef.current?.("");
-        }
-      };
-      liveRecognitionRef.current = recognition;
-      recognition.start();
-      setLivePreviewSupported(true);
-      return true;
-    } catch {
-      liveRecognitionRef.current = null;
-      setLivePreviewSupported(false);
-      return false;
-    }
+    return startCloudMixedLanguagePreview(session);
   }, [startCloudMixedLanguagePreview]);
 
   const stopLivePreview = useCallback((abort = false): void => {
