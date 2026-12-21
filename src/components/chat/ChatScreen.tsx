@@ -9,7 +9,8 @@ import { supabase } from "../../lib/supabase";
 import { useChat } from "../../hooks/useChat";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
 import { useDeepgramVoiceInput } from "../../hooks/useDeepgramVoiceInput";
-import { useSpeechSynthesis } from "../../hooks/useSpeechSynthesis";
+import { cleanTextForSpeech, useSpeechSynthesis } from "../../hooks/useSpeechSynthesis";
+import { takeReadySpeechChunks } from "../../features/voice/speechText";
 import { useI18n } from "../../i18n/I18nProvider";
 import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
@@ -349,6 +350,14 @@ export default function ChatScreen() {
   const [pendingVoiceText, setPendingVoiceText] = useState("");
   const voiceChatEnabledRef = useRef(false);
   const voiceChatAwaitingReplyRef = useRef(false);
+  const voiceSpeechQueueRef = useRef<string[]>([]);
+  const voiceSpeechBufferRef = useRef("");
+  const voiceSpeechCursorRef = useRef(0);
+  const voiceSpeechMessageIdRef = useRef<string | null>(null);
+  const voiceSpeechLanguageRef = useRef(language);
+  const voiceSpeechActiveRef = useRef(false);
+  const voiceSpeechFinalRef = useRef(false);
+  const voiceSpeechPumpRef = useRef<() => void>(() => undefined);
 
   const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
@@ -387,12 +396,62 @@ export default function ChatScreen() {
   });
 
   const speech = useSpeechSynthesis({
-    onFinished: () => undefined,
+    onFinished: () => {
+      voiceSpeechActiveRef.current = false;
+      voiceSpeechPumpRef.current();
+    },
   });
+
+  const resetVoiceSpeechQueue = (): void => {
+    voiceSpeechQueueRef.current = [];
+    voiceSpeechBufferRef.current = "";
+    voiceSpeechCursorRef.current = 0;
+    voiceSpeechMessageIdRef.current = null;
+    voiceSpeechActiveRef.current = false;
+    voiceSpeechFinalRef.current = false;
+  };
+
+  voiceSpeechPumpRef.current = (): void => {
+    if (voiceSpeechActiveRef.current) return;
+
+    const next = voiceSpeechQueueRef.current.shift();
+    if (!next) {
+      if (voiceSpeechFinalRef.current) {
+        voiceSpeechFinalRef.current = false;
+        voiceSpeechMessageIdRef.current = null;
+        voiceSpeechCursorRef.current = 0;
+        voiceChatAwaitingReplyRef.current = false;
+      }
+      return;
+    }
+
+    const messageId = voiceSpeechMessageIdRef.current;
+    if (!messageId) return;
+
+    voiceSpeechActiveRef.current = true;
+    const spoken = speech.speak(next, voiceSpeechLanguageRef.current, messageId);
+    if (!spoken.ok) {
+      voiceSpeechActiveRef.current = false;
+      voiceSpeechQueueRef.current = [];
+      voiceSpeechBufferRef.current = "";
+      voiceSpeechFinalRef.current = false;
+      voiceSpeechMessageIdRef.current = null;
+      voiceChatAwaitingReplyRef.current = false;
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      liveVoice.cancel();
+      setVoiceChatError(
+        voiceSpeechLanguageRef.current.toLowerCase().startsWith("fa")
+          ? uiText.voiceChatNoPersianVoice
+          : uiText.voicePlaybackError,
+      );
+    }
+  };
 
   interruptVoiceRef.current = (): void => {
     setPendingVoiceText("");
     voiceChatAwaitingReplyRef.current = false;
+    resetVoiceSpeechQueue();
     speech.stop();
     cancelCurrentResponse();
   };
@@ -441,7 +500,8 @@ export default function ChatScreen() {
     const text = raw.trim(); 
     if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
     
-    speech.stop(); 
+    resetVoiceSpeechQueue();
+    speech.stop();
 
     if (text.length > 0) {
       const detected = detectLanguageFromText(text);
@@ -471,26 +531,46 @@ export default function ChatScreen() {
   }, [pendingVoiceText, voiceBusy, isSending, voiceChatEnabled]);
 
   useEffect(() => {
-    if (!voiceChatEnabled || !voiceChatAwaitingReplyRef.current || isSending || isStreaming || voiceBusy) return;
+    if (!voiceChatEnabled || !voiceChatAwaitingReplyRef.current) return;
+
     const latest = messages[messages.length - 1];
-    if (!latest || latest.role !== "assistant") return;
-    voiceChatAwaitingReplyRef.current = false;
-    const text = splitAssistantContent(latest.content).filter((part): part is { kind: "text"; text: string } => part.kind === "text").map((part) => part.text).join(" ").trim();
-    if (!text) {
-      voiceChatEnabledRef.current = false;
-      setVoiceChatEnabled(false);
-      liveVoice.cancel();
+    if (!latest || latest.role !== "assistant") {
+      if (!isSending && !isStreaming && !voiceBusy) {
+        voiceChatAwaitingReplyRef.current = false;
+        resetVoiceSpeechQueue();
+      }
       return;
     }
-    const speechLanguage = getSpeechLang(text, language);
-    const spoken = speech.speak(text, speechLanguage, latest.id);
-    if (!spoken.ok) {
-      voiceChatEnabledRef.current = false;
-      setVoiceChatEnabled(false);
-      liveVoice.cancel();
-      setVoiceChatError(speechLanguage.toLowerCase().startsWith("fa") ? uiText.voiceChatNoPersianVoice : uiText.voicePlaybackError);
+
+    if (voiceSpeechMessageIdRef.current !== latest.id) {
+      resetVoiceSpeechQueue();
+      voiceSpeechMessageIdRef.current = latest.id;
+      voiceSpeechLanguageRef.current = getSpeechLang(latest.content, language);
     }
-  }, [messages, isSending, isStreaming, voiceBusy, voiceChatEnabled, speech, language, uiText, liveVoice.cancel]);
+
+    const text = splitAssistantContent(latest.content)
+      .filter((part): part is { kind: "text"; text: string } => part.kind === "text")
+      .map((part) => part.text)
+      .join(" ");
+    const cleaned = cleanTextForSpeech(text);
+    const cursor = Math.min(voiceSpeechCursorRef.current, cleaned.length);
+    const delta = cleaned.slice(cursor);
+    voiceSpeechCursorRef.current = cleaned.length;
+
+    if (delta) {
+      voiceSpeechBufferRef.current = [voiceSpeechBufferRef.current, delta]
+        .filter(Boolean)
+        .join(" ");
+    }
+
+    const final = !isSending && !isStreaming && !voiceBusy;
+    const ready = takeReadySpeechChunks(voiceSpeechBufferRef.current, final);
+    voiceSpeechBufferRef.current = ready.remainder;
+    voiceSpeechQueueRef.current.push(...ready.chunks);
+
+    if (final) voiceSpeechFinalRef.current = true;
+    voiceSpeechPumpRef.current();
+  }, [messages, isSending, isStreaming, voiceBusy, voiceChatEnabled, language, liveVoice.cancel]);
 
   const openSheet = () => { if (isSending || isPreparing || voiceBusy || photos.length >= MAX_PHOTOS) return; if (!sheetEntryRef.current) { window.history.pushState({ mdSheet: true }, ""); sheetEntryRef.current = true; } setSheetOpen(true); };
   const closeSheet = useCallback((): void => { setSheetOpen(false); if (sheetEntryRef.current) { sheetEntryRef.current = false; skipPopRef.current = true; window.history.back(); } }, []);
@@ -517,6 +597,7 @@ export default function ChatScreen() {
       setVoiceChatError(uiText.livePreviewUnavailable);
       return;
     }
+    resetVoiceSpeechQueue();
     voiceChatEnabledRef.current = true;
     setVoiceChatEnabled(true);
     setVoiceChatError("");
