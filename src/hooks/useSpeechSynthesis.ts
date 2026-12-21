@@ -59,6 +59,123 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
   const optionsRef = useRef(options);
   const requestIdRef = useRef(0);
   const unlockedRef = useRef(false);
+  const tinyWorkerRef = useRef<Worker | null>(null);
+  const tinyAudioContextRef = useRef<AudioContext | null>(null);
+  const tinySourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const tinyNextPlayTimeRef = useRef(0);
+  const tinyFinishTimerRef = useRef<number | null>(null);
+  const tinyRequestIdRef = useRef<number | null>(null);
+  const tinyMessageIdRef = useRef<string | null>(null);
+
+  const clearTinyAudio = useCallback((): void => {
+    if (tinyFinishTimerRef.current !== null) {
+      window.clearTimeout(tinyFinishTimerRef.current);
+      tinyFinishTimerRef.current = null;
+    }
+    for (const source of tinySourcesRef.current) {
+      try { source.stop(); } catch { /* already stopped */ }
+    }
+    tinySourcesRef.current = [];
+    tinyNextPlayTimeRef.current = 0;
+  }, []);
+
+  const ensureTinyWorker = useCallback((): Worker => {
+    if (tinyWorkerRef.current) return tinyWorkerRef.current;
+    const worker = new Worker("/workers/tiny-ava.js");
+    worker.onmessage = (event: MessageEvent<Record<string, unknown>>): void => {
+      const message = event.data;
+      const activeId = tinyRequestIdRef.current;
+      if (message.type === "status") {
+        if (activeId !== null) {
+          setState((prev) => ({ ...prev, status: "loading-voices", error: null }));
+        }
+        return;
+      }
+      if (message.type === "ready") return;
+      if (message.type === "chunk" && message.id === activeId) {
+        const AudioContextConstructor = window.AudioContext;
+        if (!AudioContextConstructor) {
+          setState((prev) => ({ ...prev, status: "error", error: "api-unavailable", speakingId: null, isSpeaking: false }));
+          return;
+        }
+        try {
+          const context = tinyAudioContextRef.current ?? new AudioContextConstructor();
+          tinyAudioContextRef.current = context;
+          if (context.state === "suspended") void context.resume().catch(() => undefined);
+          const samples = message.audio instanceof Float32Array ? message.audio : new Float32Array(message.audio as ArrayBuffer);
+          const sampleRate = typeof message.sampleRate === "number" ? message.sampleRate : 24_000;
+          const buffer = context.createBuffer(1, samples.length, sampleRate);
+          buffer.copyToChannel(samples, 0);
+          const source = context.createBufferSource();
+          source.buffer = buffer;
+          source.connect(context.destination);
+          const startAt = Math.max(context.currentTime + 0.02, tinyNextPlayTimeRef.current);
+          source.start(startAt);
+          tinyNextPlayTimeRef.current = startAt + buffer.duration + 0.1;
+          tinySourcesRef.current.push(source);
+          source.onended = () => {
+            tinySourcesRef.current = tinySourcesRef.current.filter((item) => item !== source);
+          };
+          setState((prev) => ({
+            ...prev,
+            status: "speaking",
+            error: null,
+            requestedLanguage: "fa-IR",
+            speakingId: tinyMessageIdRef.current,
+            isSpeaking: true,
+            isPaused: false,
+          }));
+        } catch {
+          setState((prev) => ({ ...prev, status: "error", error: "synthesis-error", speakingId: null, isSpeaking: false }));
+        }
+        return;
+      }
+      if (message.type === "done" && message.id === activeId) {
+        const context = tinyAudioContextRef.current;
+        const waitMs = context ? Math.max(0, (tinyNextPlayTimeRef.current - context.currentTime) * 1000) : 0;
+        if (tinyFinishTimerRef.current !== null) window.clearTimeout(tinyFinishTimerRef.current);
+        tinyFinishTimerRef.current = window.setTimeout(() => {
+          if (tinyRequestIdRef.current !== activeId) return;
+          tinyFinishTimerRef.current = null;
+          tinyRequestIdRef.current = null;
+          tinyMessageIdRef.current = null;
+          tinySourcesRef.current = [];
+          tinyNextPlayTimeRef.current = 0;
+          setState((prev) => ({
+            ...prev,
+            status: "ready",
+            error: null,
+            speakingId: null,
+            isSpeaking: false,
+            isPaused: false,
+          }));
+          optionsRef.current.onFinished?.();
+        }, waitMs + 40);
+        return;
+      }
+      if (message.type === "error" && message.id === activeId) {
+        clearTinyAudio();
+        tinyRequestIdRef.current = null;
+        tinyMessageIdRef.current = null;
+        setState((prev) => ({
+          ...prev,
+          status: "error",
+          error: "synthesis-error",
+          speakingId: null,
+          isSpeaking: false,
+          isPaused: false,
+        }));
+      }
+    };
+    worker.onerror = () => {
+      tinyRequestIdRef.current = null;
+      tinyMessageIdRef.current = null;
+      clearTinyAudio();
+      setState((prev) => ({ ...prev, status: "error", error: "synthesis-error", speakingId: null, isSpeaking: false, isPaused: false }));
+    };
+    tinyWorkerRef.current = worker;
+    return worker;
+  }, [clearTinyAudio]);
 
   optionsRef.current = options;
 
@@ -143,17 +260,18 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       window.removeEventListener("touchstart", unlock);
       window.removeEventListener("click", unlock);
       synthesisRef.current = null;
+      tinyWorkerRef.current?.terminate();
+      tinyWorkerRef.current = null;
+      clearTinyAudio();
+      const tinyContext = tinyAudioContextRef.current;
+      tinyAudioContextRef.current = null;
+      if (tinyContext && tinyContext.state !== "closed") void tinyContext.close().catch(() => undefined);
     };
-  }, [refreshVoices]);
+  }, [refreshVoices, clearTinyAudio]);
 
   const speak = useCallback(
     (text: string, language: string, messageId: string): { ok: boolean; error?: SpeechError } => {
       const synthesis = synthesisRef.current;
-      if (!synthesis) {
-        setState((prev) => ({ ...prev, status: "unsupported", error: "api-unavailable" }));
-        return { ok: false, error: "api-unavailable" };
-      }
-
       const cleanText = cleanTextForSpeech(text);
       if (!cleanText) {
         setState((prev) => ({ ...prev, error: "empty-text" }));
@@ -166,18 +284,52 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
         return { ok: false, error: "language-not-supported" };
       }
 
-      const currentVoices = synthesis.getVoices();
-      if (currentVoices.length === 0) {
+      const currentVoices = synthesis?.getVoices() ?? [];
+      const voice = synthesis ? selectSpeechVoice(currentVoices, normalized) : null;
+      if (!voice && normalized.toLowerCase().split("-")[0] === "fa") {
+        requestIdRef.current += 1;
+        const currentRequestId = requestIdRef.current;
+        activeUtteranceRef.current = null;
+        synthesis?.cancel();
+        clearTinyAudio();
+        tinyRequestIdRef.current = currentRequestId;
+        tinyMessageIdRef.current = messageId;
         setState((prev) => ({
           ...prev,
           status: "loading-voices",
-          error: "voices-not-loaded",
+          error: null,
+          voices: currentVoices,
           requestedLanguage: normalized,
+          speakingId: messageId,
+          isSpeaking: false,
+          isPaused: false,
         }));
+        try {
+          ensureTinyWorker().postMessage({
+            type: "speak",
+            id: currentRequestId,
+            text: cleanText,
+            voice: "mana",
+            speed: 1.0,
+            pitchShift: 0,
+            pitchRange: 1.05,
+          });
+          return { ok: true };
+        } catch {
+          tinyRequestIdRef.current = null;
+          tinyMessageIdRef.current = null;
+          setState((prev) => ({ ...prev, status: "error", error: "synthesis-error", speakingId: null }));
+          return { ok: false, error: "synthesis-error" };
+        }
+      }
+      if (!synthesis) {
+        setState((prev) => ({ ...prev, status: "unsupported", error: "api-unavailable" }));
+        return { ok: false, error: "api-unavailable" };
+      }
+      if (currentVoices.length === 0) {
+        setState((prev) => ({ ...prev, status: "loading-voices", error: "voices-not-loaded", requestedLanguage: normalized }));
         return { ok: false, error: "voices-not-loaded" };
       }
-
-      const voice = selectSpeechVoice(currentVoices, normalized);
       if (!voice) {
         setState((prev) => ({
           ...prev,
@@ -199,6 +351,9 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       const currentRequestId = requestIdRef.current;
       activeUtteranceRef.current = null;
       synthesis.cancel();
+      clearTinyAudio();
+      tinyRequestIdRef.current = null;
+      tinyMessageIdRef.current = null;
 
       setState((prev) => ({
         ...prev,
@@ -316,9 +471,14 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
 
   const stop = useCallback(() => {
     const synthesis = synthesisRef.current;
+    const cancelledId = requestIdRef.current;
     requestIdRef.current += 1;
     activeUtteranceRef.current = null;
     synthesis?.cancel();
+    if (tinyRequestIdRef.current !== null) tinyWorkerRef.current?.postMessage({ type: "cancel", id: tinyRequestIdRef.current });
+    tinyRequestIdRef.current = null;
+    tinyMessageIdRef.current = null;
+    clearTinyAudio();
     setState((prev) => ({
       ...prev,
       status: prev.voices.length > 0 ? "ready" : "loading-voices",
@@ -327,19 +487,21 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       isSpeaking: false,
       isPaused: false,
     }));
-  }, []);
+  }, [clearTinyAudio]);
 
   const pause = useCallback(() => {
     const synthesis = synthesisRef.current;
-    if (!synthesis || !activeUtteranceRef.current) return;
-    synthesis.pause();
+    if (synthesis && activeUtteranceRef.current) synthesis.pause();
+    else if (tinyAudioContextRef.current) void tinyAudioContextRef.current.suspend().catch(() => undefined);
+    else return;
     setState((prev) => ({ ...prev, status: "paused", isPaused: true }));
   }, []);
 
   const resume = useCallback(() => {
     const synthesis = synthesisRef.current;
-    if (!synthesis || !activeUtteranceRef.current) return;
-    synthesis.resume();
+    if (synthesis && activeUtteranceRef.current) synthesis.resume();
+    else if (tinyAudioContextRef.current) void tinyAudioContextRef.current.resume().catch(() => undefined);
+    else return;
     setState((prev) => ({ ...prev, status: "speaking", isPaused: false }));
   }, []);
 
@@ -350,6 +512,6 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
     pause,
     resume,
     refreshVoices,
-    isSupported: state.status !== "unsupported",
+    isSupported: state.status !== "unsupported" || (typeof Worker !== "undefined" && typeof window !== "undefined" && "AudioContext" in window),
   };
 }
