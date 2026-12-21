@@ -114,9 +114,14 @@ export function useDeepgramVoiceInput({
     setState("connecting");
 
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined" || !window.WebSocket) {
+      if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined" || typeof AudioContext === "undefined" || !window.WebSocket) {
         throw new Error("این مرورگر از ورودی صوتی پیوسته پشتیبانی نمی‌کند.");
       }
+
+      // Resume immediately inside the user gesture; mobile browsers may block later resumes.
+      const audioContext = new AudioContext();
+      contextRef.current = audioContext;
+      void audioContext.resume().catch(() => undefined);
 
       const audioStream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -219,8 +224,6 @@ export function useDeepgramVoiceInput({
         }
       });
 
-      const audioContext = new AudioContext();
-      contextRef.current = audioContext;
       await audioContext.audioWorklet.addModule(WORKLET_URL);
       if (attempt !== attemptRef.current) {
         await audioContext.close();
