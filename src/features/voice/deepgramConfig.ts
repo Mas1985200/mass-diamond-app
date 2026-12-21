@@ -1,9 +1,16 @@
 const DEEPGRAM_BASE = "wss://api.deepgram.com";
 
-export function createDeepgramListenUrl(language: string): string {
-  const languageCode = language.toLowerCase().startsWith("fa")
+export function getDeepgramLanguageHints(language: string): string[] {
+  const normalized = language.toLowerCase();
+  const languageCode = normalized.startsWith("fa")
     ? "fa"
-    : language.split("-")[0] || "en";
+    : normalized.startsWith("zh")
+      ? "zh-CN"
+      : normalized.split("-")[0] || "en";
+  return languageCode === "en" ? ["en"] : [languageCode, "en"];
+}
+
+export function createDeepgramListenUrl(language: string): string {
   const params = new URLSearchParams({
     model: "flux-general-multi-v1.5",
     encoding: "linear16",
@@ -12,7 +19,8 @@ export function createDeepgramListenUrl(language: string): string {
     eot_threshold: "0.8",
     eot_timeout_ms: "2500",
   });
-  params.append("language_hint", languageCode);
-  if (languageCode !== "en") params.append("language_hint", "en");
+  for (const hint of getDeepgramLanguageHints(language)) {
+    params.append("language_hint", hint);
+  }
   return `${DEEPGRAM_BASE}/v2/listen?${params.toString()}`;
 }
