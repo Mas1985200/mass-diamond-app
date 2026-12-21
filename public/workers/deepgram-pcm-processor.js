@@ -27,7 +27,7 @@ class DeepgramPcmProcessor extends AudioWorkletProcessor {
       if (this.outputOffset === this.output.length) {
         const ready = this.output.buffer;
         this.port.postMessage(ready, [ready]);
-        this.output = new Int16Array(1600);
+        this.output = new Int16Array(1280);
         this.outputOffset = 0;
       }
     }
