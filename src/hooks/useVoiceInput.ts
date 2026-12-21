@@ -574,6 +574,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
         if (stream && AudioContextConstructor) {
           try {
             const audioContext = new AudioContextConstructor();
+            void audioContext.resume().catch(() => undefined);
             const source = audioContext.createMediaStreamSource(stream);
             const analyser = audioContext.createAnalyser();
             analyser.fftSize = 512;
