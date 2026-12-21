@@ -1,4 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createRateLimiter } from "../transcribe/usage.ts";
+
+const tokenRateLimiter = createRateLimiter(60, 10 * 60 * 1000);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,11 +10,26 @@ const corsHeaders = {
   "Cache-Control": "no-store",
 };
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, ...extraHeaders, "Content-Type": "application/json" },
   });
+}
+
+function readVerifiedUserId(authorization: string): string | null {
+  // Supabase must deploy this function with verify_jwt=true before this claim is trusted.
+  const jwt = authorization.slice("Bearer ".length);
+  const payload = jwt.split(".")[1];
+  if (!payload) return null;
+  try {
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+    const claims = JSON.parse(decoded) as { sub?: unknown };
+    return typeof claims.sub === "string" && claims.sub.length > 0 ? claims.sub : null;
+  } catch {
+    return null;
+  }
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -23,9 +41,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: "METHOD_NOT_ALLOWED" }, 405);
   }
 
-  // Supabase must deploy this function with verify_jwt=true.
-  if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
+  const authorization = request.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) {
     return json({ error: "UNAUTHORIZED" }, 401);
+  }
+  const userId = readVerifiedUserId(authorization);
+  if (!userId) return json({ error: "UNAUTHORIZED" }, 401);
+  const rate = tokenRateLimiter.check(userId);
+  if (!rate.allowed) {
+    return json({ error: "RATE_LIMITED" }, 429, { "Retry-After": String(rate.retryAfterSeconds) });
   }
 
   const apiKey = Deno.env.get("DEEPGRAM_API_KEY");
