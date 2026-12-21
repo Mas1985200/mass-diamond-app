@@ -532,6 +532,18 @@ export default function ChatScreen() {
     }
   }, [voice.error, voiceChatEnabled]);
 
+  useEffect(() => {
+    if (!voiceChatEnabled || speech.status !== "error") return;
+    voiceChatEnabledRef.current = false;
+    setVoiceChatEnabled(false);
+    voice.cancel();
+    setVoiceChatError(
+      speech.requestedLanguage?.toLowerCase().startsWith("fa")
+        ? uiText.voiceChatNoPersianVoice
+        : uiText.voicePlaybackError,
+    );
+  }, [speech.status, speech.requestedLanguage, voiceChatEnabled, voice.cancel, uiText]);
+
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
 
@@ -603,6 +615,7 @@ export default function ChatScreen() {
                                 if (speech.isPaused) speech.resume();
                                 else speech.pause();
                               } else {
+                                speech.unlockAudio();
                                 speech.speak(textOnly, speechLang, message.id);
                               }
                             }}
