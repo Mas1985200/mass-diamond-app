@@ -497,7 +497,7 @@ export default function ChatScreen() {
   useEffect(() => { const viewport = window.visualViewport; if (!viewport) return; const update = () => { lastResizeAtRef.current = Date.now(); setViewportHeight(Math.round(viewport.height * viewport.scale)); if (viewport.scale <= 1.01) window.scrollTo(0, 0); }; update(); viewport.addEventListener("resize", update); viewport.addEventListener("scroll", update); return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); }; }, []);
   useEffect(() => { if (hasMessages) return; const element = mainRef.current; if (element) element.scrollTop = element.scrollHeight; }, [viewportHeight, hasMessages]);
   useEffect(() => { if (hasMessages && !chatHistoryPushedRef.current) { window.history.pushState({ mdChat: true }, ""); chatHistoryPushedRef.current = true; } if (!hasMessages) { chatHistoryPushedRef.current = false; stickToBottomRef.current = true; touchingRef.current = false; lastScrollTopRef.current = 0; setShowJump(false); } }, [hasMessages]);
-  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice, speech]);
+  useEffect(() => { const handlePopState = () => { if (skipPopRef.current) { skipPopRef.current = false; return; } if (sheetEntryRef.current) { sheetEntryRef.current = false; setSheetOpen(false); return; } if (!chatHistoryPushedRef.current) return; chatHistoryPushedRef.current = false; voiceChatEnabledRef.current = false; voiceChatFallbackRef.current = false; voiceChatAwaitingReplyRef.current = false; resetVoiceSpeechQueue(); liveVoice.cancel(); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId((current) => modeAfterLeavingChat(current)); }; window.addEventListener("popstate", handlePopState); return () => { window.removeEventListener("popstate", handlePopState); }; }, [reset, cancelVoice, speech]);
   useEffect(() => { if (!voice.error || voice.canRetry) return; const timer = window.setTimeout(clearVoiceError, VOICE_ERROR_VISIBLE_MS); return () => { window.clearTimeout(timer); }; }, [voice.error, voice.canRetry, clearVoiceError]);
   useEffect(() => { const next = pathForMode(activeId, window.location.pathname); if (next !== null) window.history.replaceState(window.history.state, "", next); }, [activeId]);
   useEffect(() => { const element = inputRef.current; if (!element) return; element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 160)}px`; }, [draft, voicePreview, activeId]);
@@ -689,22 +689,25 @@ export default function ChatScreen() {
     voiceChatAwaitingReplyRef.current = false;
     resetVoiceSpeechQueue();
     liveVoice.cancel();
+    voice.cancel();
     speech.stop();
   };
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => { const native = event.nativeEvent as InputEvent; if (native.inputType === "insertLineBreak" && !shiftHeldRef.current) { const { value, selectionStart } = event.target; const cut = selectionStart - 1; const cleaned = cut >= 0 && value[cut] === "\n" ? value.slice(0, cut) + value.slice(cut + 1) : value; void submit(cleaned); return; } setDraft(event.target.value); };
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
-  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
-  const handleSignOut = () => { voiceChatEnabledRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
+  const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; voiceChatFallbackRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
+  const handleSignOut = () => { voiceChatEnabledRef.current = false; voiceChatFallbackRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
 
   useEffect(() => {
     if (voiceChatEnabled && speech.status === "error" && speech.error) {
       voiceChatEnabledRef.current = false;
+      voiceChatFallbackRef.current = false;
       setVoiceChatEnabled(false);
       voiceChatAwaitingReplyRef.current = false;
       resetVoiceSpeechQueue();
       liveVoice.cancel();
+      voice.cancel();
       setVoiceChatError(uiText.voicePlaybackError);
     }
   }, [speech.error, speech.status, voiceChatEnabled, uiText, liveVoice.cancel]);
