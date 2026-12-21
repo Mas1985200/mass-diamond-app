@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createRateLimiter } from "../_shared/rateLimit.ts";
 
-const tokenRateLimiter = createRateLimiter(60, 10 * 60 * 1000);
+const tokenRateLimiter = createRateLimiter(6, 10 * 60 * 1000);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -57,14 +57,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: "VOICE_PROVIDER_NOT_CONFIGURED" }, 503);
   }
 
-  const region = (Deno.env.get("DEEPGRAM_REGION") ?? "global").toLowerCase();
-  const allowedRegions = new Set(["global", "us", "eu", "au", "in"]);
-  if (!allowedRegions.has(region)) {
-    return json({ error: "VOICE_PROVIDER_NOT_CONFIGURED" }, 503);
+  const configuredRegion = (Deno.env.get("DEEPGRAM_REGION") ?? "global").toLowerCase();
+  // Flux STT v1.5 multilingual is currently served on the global endpoint only.
+  // Reject regional configuration rather than silently moving audio outside the requested region.
+  if (configuredRegion !== "global") {
+    return json({ error: "REGIONAL_ENDPOINT_UNAVAILABLE" }, 503);
   }
-  const host = region === "global" ? "api.deepgram.com" : `api.${region}.deepgram.com`;
-  const apiBase = `https://${host}`;
-  const websocketBase = `wss://${host}`;
+  const apiBase = "https://api.deepgram.com";
+  const websocketBase = "wss://api.deepgram.com";
 
   try {
     const response = await fetch(`${apiBase}/v1/auth/grant`, {
