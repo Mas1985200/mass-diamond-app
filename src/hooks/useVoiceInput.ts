@@ -109,7 +109,7 @@ function normalizeDetectedLanguage(value: string, fallback: string, text: string
 
 function readReply(payload: unknown): Reply {
   if (typeof payload !== "object" || payload === null) return { ok: false, code: "failed", retry: true };
-  const record = payload as { success?: unknown; text?: unknown; error?: unknown };
+  const record = payload as { success?: unknown; text?: unknown; language?: unknown; error?: unknown };
   if (record.success === true && typeof record.text === "string") return {
     ok: true,
     text: record.text.trim(),
