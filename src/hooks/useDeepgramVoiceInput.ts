@@ -159,18 +159,29 @@ export function useDeepgramVoiceInput({
       socketRef.current = socket;
 
       await new Promise<void>((resolve, reject) => {
+        let settled = false;
         const timeout = window.setTimeout(
-          () => reject(new Error("اتصال موتور گفتار بیش از حد طول کشید.")),
+          () => finish(new Error("اتصال موتور گفتار بیش از حد طول کشید.")),
           12_000,
         );
-        socket.addEventListener("open", () => {
+        const finish = (error?: Error): void => {
+          if (settled) return;
+          settled = true;
           window.clearTimeout(timeout);
-          resolve();
-        }, { once: true });
-        socket.addEventListener("error", () => {
-          window.clearTimeout(timeout);
-          reject(new Error("اتصال زنده به موتور گفتار ناموفق بود."));
-        }, { once: true });
+          socket.removeEventListener("open", handleOpen);
+          socket.removeEventListener("error", handleError);
+          socket.removeEventListener("close", handleClose);
+          if (error) reject(error);
+          else resolve();
+        };
+        const handleOpen = (): void => finish();
+        const handleError = (): void => finish(new Error("اتصال زنده به موتور گفتار ناموفق بود."));
+        const handleClose = (): void => finish(new Error("ارتباط موتور گفتار پیش از آماده‌شدن بسته شد."));
+        socket.addEventListener("open", handleOpen, { once: true });
+        socket.addEventListener("error", handleError, { once: true });
+        socket.addEventListener("close", handleClose, { once: true });
+        if (socket.readyState === WebSocket.OPEN) finish();
+        else if (socket.readyState >= WebSocket.CLOSING) handleClose();
       });
 
       if (attempt !== attemptRef.current || socketRef.current !== socket) {
