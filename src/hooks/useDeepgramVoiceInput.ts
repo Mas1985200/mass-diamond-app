@@ -89,6 +89,7 @@ export function useDeepgramVoiceInput({
   }, [clearTimers, releaseAudio]);
 
   const stop = useCallback((): void => {
+    attemptRef.current += 1;
     cleanup(true);
   }, [cleanup]);
 
@@ -260,7 +261,10 @@ export function useDeepgramVoiceInput({
     }
   }, [cleanup, language, state]);
 
-  useEffect(() => () => cleanup(true), [cleanup]);
+  useEffect(() => () => {
+    attemptRef.current += 1;
+    cleanup(true);
+  }, [cleanup]);
 
   return {
     state,
