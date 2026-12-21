@@ -10,7 +10,7 @@ test("stream speech waits for a sentence boundary", () => {
 });
 
 test("stream speech releases long unpunctuated text at a word boundary", () => {
-  const input = "این یک متن آزمایشی نسبتاً طولانی است که عمداً نقطه ندارد و باید قبل از تمام شدن پاسخ به صورت بخش‌های کوتاه برای پخش صوتی آماده شود.";
+  const input = "این یک متن آزمایشی نسبتاً طولانی است که عمداً نقطه ندارد و باید قبل از تمام شدن پاسخ به صورت بخش‌های کوتاه برای پخش صوتی آماده شود";
   const result = takeReadySpeechChunks(input, false, 70);
   assert.ok(result.chunks.length > 0);
   assert.ok(result.chunks.every((chunk) => chunk.length <= 70));
