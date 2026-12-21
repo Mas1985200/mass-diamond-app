@@ -315,6 +315,11 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
           engine: "tiny-ava",
         }));
         try {
+          const AudioContextConstructor = window.AudioContext;
+          if (AudioContextConstructor && !tinyAudioContextRef.current) {
+            tinyAudioContextRef.current = new AudioContextConstructor();
+            if (tinyAudioContextRef.current.state === "suspended") void tinyAudioContextRef.current.resume().catch(() => undefined);
+          }
           ensureTinyWorker().postMessage({
             type: "speak",
             id: currentRequestId,
@@ -477,7 +482,7 @@ export function useSpeechSynthesis(options: SpeechOptions = {}) {
       speakChunk(0);
       return { ok: true };
     },
-    []
+    [clearTinyAudio, ensureTinyWorker]
   );
 
   const unlockAudio = useCallback((): void => {
