@@ -35,11 +35,15 @@ export function takeReadySpeechChunks(
 
   while (buffer) {
     const sentenceEnd = /[.!?؟。！？](?:\s+|$)/u.exec(buffer);
-    if (sentenceEnd && sentenceEnd.index !== undefined) {
-      const end = sentenceEnd.index + sentenceEnd[0].length;
-      const chunk = buffer.slice(0, end).trim();
+    const sentenceLength =
+      sentenceEnd && sentenceEnd.index !== undefined
+        ? sentenceEnd.index + sentenceEnd[0].length
+        : null;
+
+    if (sentenceLength !== null && sentenceLength <= limit) {
+      const chunk = buffer.slice(0, sentenceLength).trim();
       if (chunk) chunks.push(chunk);
-      buffer = buffer.slice(end).trimStart();
+      buffer = buffer.slice(sentenceLength).trimStart();
       continue;
     }
 
@@ -51,6 +55,13 @@ export function takeReadySpeechChunks(
         buffer = buffer.slice(boundary + 1).trimStart();
         continue;
       }
+    }
+
+    if (sentenceLength !== null) {
+      const chunk = buffer.slice(0, sentenceLength).trim();
+      if (chunk) chunks.push(chunk);
+      buffer = buffer.slice(sentenceLength).trimStart();
+      continue;
     }
 
     break;
