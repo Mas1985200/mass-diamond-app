@@ -1,6 +1,4 @@
-const DEEPGRAM_URL = "wss://api.deepgram.com/v1/listen";
-
-export function createDeepgramListenUrl(language: string): string {
+export function createDeepgramListenUrl(language: string, websocketBase = "wss://api.deepgram.com"): string {
   const languageCode = language.toLowerCase().startsWith("fa")
     ? "fa"
     : language.split("-")[0] || "en";
@@ -13,9 +11,10 @@ export function createDeepgramListenUrl(language: string): string {
     interim_results: "true",
     smart_format: "true",
     punctuate: "true",
-    endpointing: "450",
-    utterance_end_ms: "900",
+    endpointing: "650",
+    utterance_end_ms: "1000",
     vad_events: "true",
   });
-  return `${DEEPGRAM_URL}?${params.toString()}`;
+  const base = websocketBase.replace(/\\/+$/, "");
+  return `${base}/v1/listen?${params.toString()}`;
 }
