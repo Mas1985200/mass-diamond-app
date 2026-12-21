@@ -350,6 +350,7 @@ export default function ChatScreen() {
   const [pendingVoiceText, setPendingVoiceText] = useState("");
   const voiceChatEnabledRef = useRef(false);
   const voiceChatAwaitingReplyRef = useRef(false);
+  const voiceChatFallbackRef = useRef(false);
   const voiceSpeechQueueRef = useRef<string[]>([]);
   const voiceSpeechBufferRef = useRef("");
   const voiceSpeechCursorRef = useRef(0);
@@ -423,6 +424,13 @@ export default function ChatScreen() {
         voiceSpeechMessageIdRef.current = null;
         voiceSpeechCursorRef.current = 0;
         voiceChatAwaitingReplyRef.current = false;
+        if (voiceChatEnabledRef.current && voiceChatFallbackRef.current) {
+          window.setTimeout(() => {
+            if (voiceChatEnabledRef.current && voiceChatFallbackRef.current) {
+              void voice.start({ autoStopOnSilence: true });
+            }
+          }, 350);
+        }
       }
       return;
     }
@@ -460,7 +468,11 @@ export default function ChatScreen() {
   
   const cancelVoice = voice.cancel; 
   const clearVoiceError = voice.clearError; 
-  const voiceBusy = voiceChatEnabled ? liveVoice.state === "connecting" : voice.state !== "idle";
+  const voiceBusy = voiceChatEnabled
+    ? voiceChatFallbackRef.current
+      ? voice.state !== "idle"
+      : liveVoice.state === "connecting"
+    : voice.state !== "idle";
   const liveVoicePreview = Boolean(voicePreview && (voice.state === "recording" || voice.state === "transcribing"));
   const displayedDraft = liveVoicePreview ? `${draft}${draft.trim() ? " " : ""}${voicePreview}` : draft;
 
@@ -602,11 +614,21 @@ export default function ChatScreen() {
   };
 
   const startVoiceChat = (): void => {
-    if (!liveVoice.supported) {
-      setVoiceChatError(uiText.livePreviewUnavailable);
-      return;
-    }
+    const startFallback = (): void => {
+      if (!voice.supported) {
+        voiceChatEnabledRef.current = false;
+        setVoiceChatEnabled(false);
+        setVoiceChatError(uiText.livePreviewUnavailable);
+        return;
+      }
+      voiceChatFallbackRef.current = true;
+      liveVoice.clearError();
+      setVoiceChatError("تشخیص زنده در دسترس نیست؛ فعلاً از تشخیص معمولی فارسی استفاده می‌کنم.");
+      void voice.start({ autoStopOnSilence: true });
+    };
+
     resetVoiceSpeechQueue();
+    voiceChatFallbackRef.current = false;
     voiceChatEnabledRef.current = true;
     setVoiceChatEnabled(true);
     setVoiceChatError("");
@@ -616,12 +638,21 @@ export default function ChatScreen() {
     speech.unlockAudio();
     speech.stop();
     setVoicePreview("");
-    void liveVoice.start();
+
+    if (!liveVoice.supported) {
+      startFallback();
+      return;
+    }
+
+    void liveVoice.start().then((started) => {
+      if (!started && voiceChatEnabledRef.current) startFallback();
+    });
   };
 
   const toggleVoiceChat = (): void => {
     if (voiceChatEnabledRef.current) {
       voiceChatEnabledRef.current = false;
+      voiceChatFallbackRef.current = false;
       setVoiceChatEnabled(false);
       setVoiceChatError("");
       setPendingVoiceText("");
@@ -652,6 +683,7 @@ export default function ChatScreen() {
     setShowVoiceConsent(false);
     setVoiceChatError("");
     voiceChatEnabledRef.current = false;
+    voiceChatFallbackRef.current = false;
     setVoiceChatEnabled(false);
     setPendingVoiceText("");
     voiceChatAwaitingReplyRef.current = false;
@@ -678,7 +710,9 @@ export default function ChatScreen() {
   }, [speech.error, speech.status, voiceChatEnabled, uiText, liveVoice.cancel]);
 
   useEffect(() => {
-    if (voiceChatEnabled && liveVoice.error) setVoiceChatError(liveVoice.error);
+    if (voiceChatEnabled && !voiceChatFallbackRef.current && liveVoice.error) {
+      setVoiceChatError(liveVoice.error);
+    }
   }, [liveVoice.error, voiceChatEnabled]);
 
   useEffect(() => {
@@ -930,7 +964,7 @@ export default function ChatScreen() {
           {voiceChatError && <p role="alert" className="pb-1 text-xs leading-5 text-amber-300">{voiceChatError}</p>}
           {speech.status === "loading-voices" && speech.engine === "tiny-ava" && <p role="status" className="pb-1 text-xs text-text-subtle">{uiText.voiceLoading}</p>}
           {speech.engine === "tiny-ava" && <p className="pb-1 text-[10px] text-text-subtle">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" target="_blank" rel="noreferrer" className="underline">tiny-ava (Mehdi Allahyari / OncillaAI)</a>.</p>}
-          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{liveVoice.state === "recording" ? "در حال شنیدن زنده؛ هر وقت تمام کنی پاسخ آماده می‌شود." : liveVoice.state === "connecting" ? "در حال اتصال به تشخیص گفتار زنده…" : liveVoice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی فعال است."}</p>}
+          {voiceChatEnabled && <p role="status" className="pb-1 text-xs text-primary">{voiceChatFallbackRef.current ? voice.state === "recording" ? "در حال شنیدن؛ بعد از مکث پاسخ می‌دهم." : voice.state === "transcribing" ? "در حال آماده‌سازی پاسخ صوتی…" : "چت صوتی در حالت سازگار فعال است." : liveVoice.state === "recording" ? "در حال شنیدن زنده؛ هر وقت تمام کنی پاسخ آماده می‌شود." : liveVoice.state === "connecting" ? "در حال اتصال به تشخیص گفتار زنده…" : "چت صوتی فعال است."}</p>}
           {voiceBusy && !voice.livePreviewSupported && !voiceChatEnabled && (
             <p role="status" className="pb-1 text-[11px] leading-5 text-text-subtle">{uiText.livePreviewUnavailable}</p>
           )}
