@@ -10,12 +10,19 @@ test("Persian streaming uses Nova-3 fa with 16 kHz mono PCM", () => {
   assert.equal(url.searchParams.get("sample_rate"), "16000");
   assert.equal(url.searchParams.get("channels"), "1");
   assert.equal(url.searchParams.get("interim_results"), "true");
-  assert.equal(url.searchParams.get("endpointing"), "450");
-  assert.equal(url.searchParams.get("utterance_end_ms"), "900");
+  assert.equal(url.searchParams.get("endpointing"), "650");
+  assert.equal(url.searchParams.get("utterance_end_ms"), "1000");
   assert.equal(url.searchParams.has("token"), false);
 });
 
 test("language selection keeps the requested language for non-Persian voice input", () => {
   assert.equal(new URL(createDeepgramListenUrl("en-US")).searchParams.get("language"), "en");
   assert.equal(new URL(createDeepgramListenUrl("ar")).searchParams.get("language"), "ar");
+});
+
+test("regional WebSocket endpoints can be selected without exposing credentials", () => {
+  const url = new URL(createDeepgramListenUrl("fa", "wss://api.eu.deepgram.com"));
+  assert.equal(url.host, "api.eu.deepgram.com");
+  assert.equal(url.pathname, "/v1/listen");
+  assert.equal(url.searchParams.has("token"), false);
 });
