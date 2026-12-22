@@ -17,8 +17,7 @@ export function createDeepgramListenUrl(language: string): string {
     sample_rate: "16000",
     channels: "1",
     eot_threshold: "0.7",
-    eager_eot_threshold: "0.5",
-    eot_timeout_ms: "2000",
+    eot_timeout_ms: "3000",
   });
   for (const hint of getDeepgramLanguageHints(language)) {
     params.append("language_hint", hint);
