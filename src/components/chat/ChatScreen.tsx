@@ -330,7 +330,7 @@ export default function ChatScreen() {
   const voiceLanguage = language;
   const uiText = CHAT_UI_TEXT[lang];
 
-  const { messages, isSending, isStreaming, error, canRetry, sendMessage, prepareMessage, commitPreparedMessage, cancelPreparedMessage, retry, cancelCurrentResponse, reset, setMessageFeedback } = useChat();
+  const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, cancelCurrentResponse, reset, setMessageFeedback } = useChat();
   const [draft, setDraft] = useState("");
   const [voicePreview, setVoicePreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(() => initialModeId(window.location.pathname));
@@ -365,8 +365,6 @@ export default function ChatScreen() {
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
 
   const baseDraftRef = useRef("");
-  const eagerVoiceTextRef = useRef("");
-  const pendingVoicePreparedRef = useRef(false);
 
   const voice = useVoiceInput({
     language: voiceLanguage,
@@ -391,23 +389,12 @@ export default function ChatScreen() {
     language: voiceLanguage,
     onText: (text: string): void => {
       setVoicePreview("");
-      pendingVoicePreparedRef.current = eagerVoiceTextRef.current === text;
-      eagerVoiceTextRef.current = "";
       if (!voiceChatEnabledRef.current) return;
       voiceChatAwaitingReplyRef.current = true;
       setPendingVoiceText(text);
     },
     onInterimText: (text: string): void => setVoicePreview(text),
     onSpeechStarted: (): void => interruptVoiceRef.current(),
-    onEagerText: (text: string): void => {
-      eagerVoiceTextRef.current = text;
-      prepareMessage(text);
-    },
-    onTurnResumed: (): void => {
-      eagerVoiceTextRef.current = "";
-      pendingVoicePreparedRef.current = false;
-      cancelPreparedMessage();
-    },
   });
 
   const speech = useSpeechSynthesis({
@@ -476,7 +463,6 @@ export default function ChatScreen() {
     voiceChatAwaitingReplyRef.current = false;
     resetVoiceSpeechQueue();
     speech.stop();
-    cancelPreparedMessage();
     cancelCurrentResponse();
   };
   
@@ -485,7 +471,7 @@ export default function ChatScreen() {
   const voiceBusy = voiceChatEnabled
     ? voiceChatFallbackRef.current
       ? voice.state !== "idle"
-      : liveVoice.state === "connecting"
+      : (liveVoice.state === "connecting" || liveVoice.state === "transcribing")
     : voice.state !== "idle";
   const liveVoicePreview = Boolean(voicePreview && (voice.state === "recording" || voice.state === "transcribing"));
   const displayedDraft = liveVoicePreview ? `${draft}${draft.trim() ? " " : ""}${voicePreview}` : draft;
@@ -524,7 +510,7 @@ export default function ChatScreen() {
   const handleWheel = (event: WheelEvent<HTMLElement>) => { if (event.deltaY < 0 && hasMessages) { stickToBottomRef.current = false; setShowJump(true); } };
   const handleJumpToBottom = () => { stickToBottomRef.current = true; setShowJump(false); scrollToBottom(); };
 
-  const submit = async (raw: string, usePreparedVoiceReply = false) => { 
+  const submit = async (raw: string) => { 
     const text = raw.trim(); 
     if ((!text && photos.length === 0) || isSending || isPreparing || voiceBusy || isVideoBlocked(activeId)) return; 
     
@@ -553,17 +539,14 @@ export default function ChatScreen() {
     setPhotoError(null); 
     const sentMode = activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined; 
     setActiveId((current) => modeAfterSending(current)); 
-    if (usePreparedVoiceReply && attached.length === 0 && !sentMode && !fix) await commitPreparedMessage(text);
-    else await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); 
+    await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); 
   };
 
   useEffect(() => {
     if (!pendingVoiceText || voiceBusy || isSending || !voiceChatEnabled) return;
     const text = pendingVoiceText;
-    const usePrepared = pendingVoicePreparedRef.current;
-    pendingVoicePreparedRef.current = false;
     setPendingVoiceText("");
-    void submit(text, usePrepared);
+    void submit(text);
   }, [pendingVoiceText, voiceBusy, isSending, voiceChatEnabled]);
 
   useEffect(() => {
@@ -673,9 +656,6 @@ export default function ChatScreen() {
       setVoiceChatEnabled(false);
       setVoiceChatError("");
       setPendingVoiceText("");
-      eagerVoiceTextRef.current = "";
-      pendingVoicePreparedRef.current = false;
-      cancelPreparedMessage();
       voiceChatAwaitingReplyRef.current = false;
       resetVoiceSpeechQueue();
       liveVoice.cancel();
