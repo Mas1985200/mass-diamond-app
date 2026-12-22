@@ -120,12 +120,13 @@ function readReply(payload: unknown): Reply {
 
 type Attempt = { readonly kind: "reply"; readonly reply: Reply } | { readonly kind: "network" };
 
-async function sendOnce(url: string, anonKey: string, token: string, blob: Blob, requestId: string, language: string, context: string, controllerRef: { current: AbortController | null }): Promise<Attempt> {
+async function sendOnce(url: string, anonKey: string, token: string, blob: Blob, requestId: string, language: string, context: string, controllerRef: { current: AbortController | null }, preview = false): Promise<Attempt> {
   const form = new FormData();
   form.append("audio", blob, "recording");
   form.append("request_id", requestId);
   if (language) form.append("language", language);
   if (context) form.append("context", context);
+  if (preview) form.append("preview", "true");
 
   const controller = new AbortController();
   controllerRef.current = controller;
@@ -222,6 +223,7 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
               languageRef.current || "fa",
               "",
               cloudPreviewAbortRef,
+              true,
             );
 
             if (session !== sessionRef.current || !isRecordingRef.current) continue;
