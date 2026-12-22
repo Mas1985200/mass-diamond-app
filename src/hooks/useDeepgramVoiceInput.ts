@@ -40,6 +40,7 @@ export function useDeepgramVoiceInput({
   const muteRef = useRef<GainNode | null>(null);
   const sessionTimerRef = useRef<number | null>(null);
   const lastCompletedTurnRef = useRef(-1);
+  const lastEagerTurnRef = useRef(-1);
   const activeRef = useRef(false);
   const attemptRef = useRef(0);
   const onTextRef = useRef(onText);
@@ -119,6 +120,7 @@ export function useDeepgramVoiceInput({
     const attempt = ++attemptRef.current;
     setError("");
     lastCompletedTurnRef.current = -1;
+    lastEagerTurnRef.current = -1;
     setState("connecting");
 
     try {
@@ -202,6 +204,7 @@ export function useDeepgramVoiceInput({
           const parsed = parseFluxTurnMessage(
             JSON.parse(event.data) as unknown,
             lastCompletedTurnRef.current,
+            lastEagerTurnRef.current,
           );
           if (parsed.kind === "error") {
             cleanup(true);
@@ -209,10 +212,12 @@ export function useDeepgramVoiceInput({
             return;
           }
           if (parsed.kind === "eager") {
+            lastEagerTurnRef.current = parsed.turnIndex;
             if (parsed.transcript) onEagerTextRef.current?.(parsed.transcript);
             return;
           }
           if (parsed.kind === "resumed") {
+            lastEagerTurnRef.current = -1;
             onTurnResumedRef.current?.();
             return;
           }
@@ -229,6 +234,7 @@ export function useDeepgramVoiceInput({
           }
           if (parsed.kind === "end") {
             lastCompletedTurnRef.current = parsed.turnIndex;
+            lastEagerTurnRef.current = parsed.turnIndex;
             onInterimTextRef.current?.("");
             setState("recording");
             if (parsed.transcript) onTextRef.current(parsed.transcript);
