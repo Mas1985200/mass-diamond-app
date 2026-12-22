@@ -10,6 +10,8 @@ interface DeepgramVoiceOptions {
   onText: (text: string) => void;
   onInterimText?: (text: string) => void;
   onSpeechStarted?: () => void;
+  onEagerText?: (text: string) => void;
+  onTurnResumed?: () => void;
 }
 
 interface TokenResponse {
@@ -25,6 +27,8 @@ export function useDeepgramVoiceInput({
   onText,
   onInterimText,
   onSpeechStarted,
+  onEagerText,
+  onTurnResumed,
 }: DeepgramVoiceOptions) {
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState("");
@@ -41,10 +45,14 @@ export function useDeepgramVoiceInput({
   const onTextRef = useRef(onText);
   const onInterimTextRef = useRef(onInterimText);
   const onSpeechStartedRef = useRef(onSpeechStarted);
+  const onEagerTextRef = useRef(onEagerText);
+  const onTurnResumedRef = useRef(onTurnResumed);
 
   useEffect(() => { onTextRef.current = onText; }, [onText]);
   useEffect(() => { onInterimTextRef.current = onInterimText; }, [onInterimText]);
   useEffect(() => { onSpeechStartedRef.current = onSpeechStarted; }, [onSpeechStarted]);
+  useEffect(() => { onEagerTextRef.current = onEagerText; }, [onEagerText]);
+  useEffect(() => { onTurnResumedRef.current = onTurnResumed; }, [onTurnResumed]);
 
   useEffect(() => {
     const socket = socketRef.current;
@@ -198,6 +206,14 @@ export function useDeepgramVoiceInput({
           if (parsed.kind === "error") {
             cleanup(true);
             setError("موتور تشخیص گفتار خطا داد. دوباره تلاش کن.");
+            return;
+          }
+          if (parsed.kind === "eager") {
+            if (parsed.transcript) onEagerTextRef.current?.(parsed.transcript);
+            return;
+          }
+          if (parsed.kind === "resumed") {
+            onTurnResumedRef.current?.();
             return;
           }
           if (parsed.kind === "start") {
