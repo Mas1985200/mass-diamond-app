@@ -713,10 +713,17 @@ export default function ChatScreen() {
   }, [speech.error, speech.status, voiceChatEnabled, uiText, liveVoice.cancel]);
 
   useEffect(() => {
-    if (voiceChatEnabled && !voiceChatFallbackRef.current && liveVoice.error) {
-      setVoiceChatError(liveVoice.error);
+    if (!voiceChatEnabled || voiceChatFallbackRef.current || !liveVoice.error || liveVoice.state !== "idle") return;
+    if (!voice.supported) {
+      voiceChatEnabledRef.current = false;
+      setVoiceChatEnabled(false);
+      setVoiceChatError(uiText.livePreviewUnavailable);
+      return;
     }
-  }, [liveVoice.error, voiceChatEnabled]);
+    voiceChatFallbackRef.current = true;
+    setVoiceChatError("اتصال زنده قطع شد؛ برای ادامه از تشخیص معمولی فارسی استفاده می‌کنم.");
+    void voice.start({ autoStopOnSilence: true });
+  }, [liveVoice.error, liveVoice.state, voiceChatEnabled, voice.supported, voice.start, uiText.livePreviewUnavailable]);
 
   useEffect(() => {
     if (!voiceChatEnabled || speech.status !== "error") return;
