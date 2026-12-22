@@ -153,11 +153,21 @@ export function useDeepgramVoiceInput({
       });
       if (attempt !== attemptRef.current) return false;
       if (tokenError || !data?.token) {
-        if (data?.error === "REGIONAL_ENDPOINT_UNAVAILABLE") {
+        const errorContext = tokenError && "context" in tokenError ? tokenError.context : null;
+        const failure = errorContext instanceof Response
+          ? await errorContext.clone().json().catch(() => null) as TokenResponse | null
+          : data;
+        if (failure?.error === "REGIONAL_ENDPOINT_UNAVAILABLE") {
           throw new Error("مدل زندهٔ فارسی فعلاً فقط از نقطهٔ دسترسی سراسری پشتیبانی می‌کند.");
         }
-        if (data?.error === "VOICE_PROVIDER_NOT_CONFIGURED") {
+        if (failure?.error === "VOICE_PROVIDER_NOT_CONFIGURED") {
           throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده است.");
+        }
+        if (failure?.error === "VOICE_PROVIDER_PERMISSION_DENIED") {
+          throw new Error("کلید Deepgram معتبر نیست یا مجوز ساخت توکن موقت را ندارد؛ باید دسترسی کلید در داشبورد Deepgram بررسی شود.");
+        }
+        if (failure?.error === "VOICE_PROVIDER_RATE_LIMITED") {
+          throw new Error("درخواست‌های موتور Deepgram موقتاً محدود شده؛ کمی بعد دوباره تلاش کن.");
         }
         throw new Error("موتور تشخیص زنده هنوز روی سرور تنظیم نشده یا در دسترس نیست.");
       }
