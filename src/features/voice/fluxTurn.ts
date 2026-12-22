@@ -21,6 +21,7 @@ function isRecord(value: unknown): value is FluxMessageShape {
 export function parseFluxTurnMessage(
   value: unknown,
   lastCompletedTurn: number,
+  lastEagerTurn = -1,
 ): FluxTurnEvent {
   if (!isRecord(value)) return { kind: "ignore" };
   if (value.type === "Error") return { kind: "error" };
@@ -30,7 +31,7 @@ export function parseFluxTurnMessage(
   if (value.event === "TurnResumed") return { kind: "resumed" };
   if (value.event === "EagerEndOfTurn") {
     const turnIndex = typeof value.turn_index === "number" ? value.turn_index : lastCompletedTurn + 1;
-    if (turnIndex <= lastCompletedTurn) return { kind: "ignore" };
+    if (turnIndex <= lastCompletedTurn || turnIndex === lastEagerTurn) return { kind: "ignore" };
     return { kind: "eager", transcript: typeof value.transcript === "string" ? value.transcript.trim() : "", turnIndex };
   }
   if (value.event === "Update") {
