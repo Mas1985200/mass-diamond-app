@@ -10,8 +10,6 @@ interface DeepgramVoiceOptions {
   onText: (text: string) => void;
   onInterimText?: (text: string) => void;
   onSpeechStarted?: () => void;
-  onEagerText?: (text: string) => void;
-  onTurnResumed?: () => void;
 }
 
 interface TokenResponse {
@@ -27,8 +25,6 @@ export function useDeepgramVoiceInput({
   onText,
   onInterimText,
   onSpeechStarted,
-  onEagerText,
-  onTurnResumed,
 }: DeepgramVoiceOptions) {
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState("");
@@ -40,20 +36,18 @@ export function useDeepgramVoiceInput({
   const muteRef = useRef<GainNode | null>(null);
   const sessionTimerRef = useRef<number | null>(null);
   const lastCompletedTurnRef = useRef(-1);
-  const lastEagerTurnRef = useRef(-1);
+  const stopTimerRef = useRef<number | null>(null);
+  const inTurnRef = useRef(false);
+  const stopRequestedRef = useRef(false);
   const activeRef = useRef(false);
   const attemptRef = useRef(0);
   const onTextRef = useRef(onText);
   const onInterimTextRef = useRef(onInterimText);
   const onSpeechStartedRef = useRef(onSpeechStarted);
-  const onEagerTextRef = useRef(onEagerText);
-  const onTurnResumedRef = useRef(onTurnResumed);
 
   useEffect(() => { onTextRef.current = onText; }, [onText]);
   useEffect(() => { onInterimTextRef.current = onInterimText; }, [onInterimText]);
   useEffect(() => { onSpeechStartedRef.current = onSpeechStarted; }, [onSpeechStarted]);
-  useEffect(() => { onEagerTextRef.current = onEagerText; }, [onEagerText]);
-  useEffect(() => { onTurnResumedRef.current = onTurnResumed; }, [onTurnResumed]);
 
   useEffect(() => {
     const socket = socketRef.current;
@@ -85,11 +79,15 @@ export function useDeepgramVoiceInput({
 
   const clearTimers = useCallback((): void => {
     if (sessionTimerRef.current !== null) window.clearTimeout(sessionTimerRef.current);
+    if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
     sessionTimerRef.current = null;
+    stopTimerRef.current = null;
   }, []);
 
   const cleanup = useCallback((sendCloseMessage: boolean): void => {
     activeRef.current = false;
+    inTurnRef.current = false;
+    stopRequestedRef.current = false;
     clearTimers();
     releaseAudio();
     const socket = socketRef.current;
@@ -105,6 +103,20 @@ export function useDeepgramVoiceInput({
   }, [clearTimers, releaseAudio]);
 
   const stop = useCallback((): void => {
+    const socket = socketRef.current;
+    if (activeRef.current && inTurnRef.current && socket?.readyState === WebSocket.OPEN) {
+      stopRequestedRef.current = true;
+      setState("transcribing");
+      try {
+        socket.send(JSON.stringify({ type: "ForceEndTurn" }));
+        if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = window.setTimeout(() => cleanup(true), 3_000);
+      } catch {
+        attemptRef.current += 1;
+        cleanup(true);
+      }
+      return;
+    }
     attemptRef.current += 1;
     cleanup(true);
   }, [cleanup]);
@@ -120,7 +132,8 @@ export function useDeepgramVoiceInput({
     const attempt = ++attemptRef.current;
     setError("");
     lastCompletedTurnRef.current = -1;
-    lastEagerTurnRef.current = -1;
+    inTurnRef.current = false;
+    stopRequestedRef.current = false;
     setState("connecting");
 
     try {
@@ -214,40 +227,35 @@ export function useDeepgramVoiceInput({
           const parsed = parseFluxTurnMessage(
             JSON.parse(event.data) as unknown,
             lastCompletedTurnRef.current,
-            lastEagerTurnRef.current,
           );
           if (parsed.kind === "error") {
             cleanup(true);
             setError("موتور تشخیص گفتار خطا داد. دوباره تلاش کن.");
             return;
           }
-          if (parsed.kind === "eager") {
-            lastEagerTurnRef.current = parsed.turnIndex;
-            if (parsed.transcript) onEagerTextRef.current?.(parsed.transcript);
-            return;
-          }
-          if (parsed.kind === "resumed") {
-            lastEagerTurnRef.current = -1;
-            onTurnResumedRef.current?.();
-            return;
-          }
           if (parsed.kind === "start") {
+            inTurnRef.current = true;
             setState("recording");
             onInterimTextRef.current?.("");
             onSpeechStartedRef.current?.();
             return;
           }
           if (parsed.kind === "update") {
-            setState("recording");
+            if (parsed.transcript) inTurnRef.current = true;
+            setState(stopRequestedRef.current ? "transcribing" : "recording");
             onInterimTextRef.current?.(parsed.transcript);
             return;
           }
           if (parsed.kind === "end") {
             lastCompletedTurnRef.current = parsed.turnIndex;
-            lastEagerTurnRef.current = parsed.turnIndex;
+            inTurnRef.current = false;
             onInterimTextRef.current?.("");
-            setState("recording");
             if (parsed.transcript) onTextRef.current(parsed.transcript);
+            if (stopRequestedRef.current) {
+              cleanup(true);
+              return;
+            }
+            setState("recording");
           }
         } catch {
           // Ignore malformed provider frames; the stream remains active.
