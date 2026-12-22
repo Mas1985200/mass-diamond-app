@@ -523,6 +523,8 @@ export function useChat(): UseChatResult {
 
   const sendMessage = useCallback(
     async (raw: string, options?: SendOptions): Promise<boolean> => {
+      preparedRef.current?.controller.abort();
+      preparedRef.current = null;
       const text = raw.trim();
       const photos = options?.photos ?? [];
 
@@ -577,6 +579,8 @@ export function useChat(): UseChatResult {
     try {
       const result = await prepared.promise;
       if (!result || prepared.controller.signal.aborted) {
+        sendingRef.current = false;
+        setIsSending(false);
         return sendMessage(text);
       }
       conversationIdRef.current = result.conversationId;
