@@ -23,6 +23,10 @@ test("Flux EagerEndOfTurn prepares early and TurnResumed cancels speculation", (
     { kind: "resumed" },
   );
   assert.deepEqual(
+    parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, -1, 0),
+    { kind: "ignore" },
+  );
+  assert.deepEqual(
     parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, 0),
     { kind: "ignore" },
   );
