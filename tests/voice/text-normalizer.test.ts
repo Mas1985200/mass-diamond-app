@@ -91,6 +91,12 @@ test("a lone prefix word with nothing after it is left as it is", () => {
 test("English text is not given Persian half-spaces", () => {
   assert.equal(normalizeTranscript("me ha ha", "en"), "me ha ha");
   assert.equal(normalizeTranscript("me ha ha", "fa"), "me ha ha");
+  assert.equal(normalizeTranscript("How are you?", "fa"), "How are you?");
+});
+
+test("Persian-English code-switching survives Persian live-preview cleanup", () => {
+  const mixed = "سلام، How are you? امروز meeting داریم";
+  assert.equal(normalizeTranscript(mixed, "fa"), mixed);
 });
 
 test("Persian punctuation is placed and spaced the Persian way", () => {

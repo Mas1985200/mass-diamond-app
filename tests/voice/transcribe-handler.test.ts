@@ -34,6 +34,10 @@ globals.Deno = {
 let speechMode: "ok" | "down" = "ok";
 let speechCalls = 0;
 let lastSpeechPrompt = "";
+let lastSpeechLanguage: FormDataEntryValue | null = null;
+let lastFixRequest: Record<string, unknown> | null = null;
+let fixResponseText = "سلام دنیا.";
+let transcriptionText = "سلام دنیا";
 
 const realFetch = globalThis.fetch;
 const realLog = console.log;
@@ -52,21 +56,27 @@ globalThis.fetch = (async (
     return Response.json({ id: user });
   }
 
+  if (url.includes("/chat/completions")) {
+    lastFixRequest = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return Response.json({ choices: [{ message: { content: fixResponseText } }] });
+  }
+
   if (url.includes("/audio/transcriptions")) {
     speechCalls += 1;
     const form = init?.body as FormData | undefined;
     lastSpeechPrompt = String(form?.get("prompt") ?? "");
+    lastSpeechLanguage = form?.get("language") ?? null;
 
     if (speechMode === "down") {
       return new Response("unavailable", { status: 500 });
     }
 
     return Response.json({
-      text: "سلام دنیا",
+      text: transcriptionText,
       language: "persian",
       segments: [
         {
-          text: "سلام دنیا",
+          text: transcriptionText,
           no_speech_prob: 0.01,
           avg_logprob: -0.2,
           compression_ratio: 1.1,
@@ -95,6 +105,7 @@ interface Sent {
   readonly bytes?: number;
   readonly language?: string | null;
   readonly context?: string;
+  readonly preview?: boolean;
 }
 
 async function send(options: Sent): Promise<{
@@ -114,6 +125,7 @@ async function send(options: Sent): Promise<{
   );
   if (options.language !== null) form.append("language", options.language ?? "fa");
   if (options.context) form.append("context", options.context);
+  if (options.preview) form.append("preview", "true");
 
   if (options.requestId) {
     form.append("request_id", options.requestId);
@@ -170,16 +182,75 @@ test("a recording becomes text", async () => {
   assert.equal(answer.body.text, "سلام دنیا");
 });
 
-test("conversation context is passed to the Persian transcription prompt", async () => {
+test("Whisper detects Persian even when the app interface language is English", async () => {
+  const answer = await send({ user: "user-auto-language", language: "en" });
+
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.text, "سلام دنیا");
+  assert.equal(answer.body.language, "fa");
+  assert.equal(lastSpeechLanguage, null);
+  assert.equal(lastSpeechPrompt, "");
+});
+
+test("live preview skips the expensive Persian correction model; final transcription remains authoritative", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
+  transcriptionText = "می خوام برم";
+  fixResponseText = "این نباید برای پیش‌نمایش استفاده شود";
+  lastFixRequest = null;
+
+  const preview = await send({ user: "user-preview", preview: true });
+
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.text, "می خوام برم");
+  assert.equal(preview.body.corrected, false);
+  assert.equal(lastFixRequest, null);
+
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
+  transcriptionText = "سلام دنیا";
+  fixResponseText = "سلام دنیا.";
+});
+
+test("conversation context reaches Persian correction without forcing Whisper's language", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
   const answer = await send({
     user: "user-context",
     context: "دربارهٔ پروژه ماس دایموند و نام Mass Diamond صحبت می‌کنیم.",
   });
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
 
   assert.equal(answer.status, 200);
-  assert.match(lastSpeechPrompt, /ماس دایموند/);
-  assert.match(lastSpeechPrompt, /Mass Diamond/);
-  assert.match(lastSpeechPrompt, /آن را به متن اضافه نکن/);
+  assert.equal(lastSpeechLanguage, null);
+  assert.equal(lastSpeechPrompt, "");
+  const messages = lastFixRequest?.messages as Array<{ role: string; content: string }>;
+  assert.match(messages[1]?.content ?? "", /ماس دایموند/);
+  assert.match(messages[1]?.content ?? "", /Mass Diamond/);
+});
+
+test("Persian correction is deterministic and keeps the spoken wording conservative", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
+  fixResponseText = "سلام دنیا.";
+  const answer = await send({ user: "user-fix" });
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
+
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.text, "سلام دنیا.");
+  assert.equal(lastFixRequest?.temperature, 0);
+  const messages = lastFixRequest?.messages as Array<{ role: string; content: string }>;
+  assert.match(messages[0]?.content ?? "", /Preserve every number/);
+  assert.match(messages[0]?.content ?? "", /keep the raw wording unchanged/);
+});
+
+test("a correction that changes a number or product name is rejected", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
+  transcriptionText = "با iPhone 15 Pro رفتم Dubai و 1,500,000 تومان پرداخت کردم";
+  fixResponseText = "با iphone 16 رفتم دبی و 1500000 تومان پرداخت کردم";
+  const answer = await send({ user: "user-protected-tokens" });
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
+  transcriptionText = "سلام دنیا";
+  fixResponseText = "سلام دنیا.";
+
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.text, "با iPhone 15 Pro رفتم Dubai و 1,500,000 تومان پرداخت کردم");
 });
 
 test("a recording over the size limit is refused before any work", async () => {

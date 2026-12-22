@@ -8,6 +8,7 @@ import {
 } from "../lib/chatClient";
 import type { AttachedPhoto } from "../lib/imageAttach";
 import { visibleStreamText } from "../features/chat/streamText";
+import { readMessageFeedback, withMessageFeedback, type MessageFeedback } from "../features/chat/messageFeedback";
 
 export type ChatRole = "user" | "assistant";
 
@@ -19,6 +20,8 @@ export interface ChatMessage {
   readonly thumbs?: readonly string[];
   // Original compressed image data for the current tab only; never saved to session storage.
   readonly imageData?: readonly string[];
+  // User feedback is kept with the tab-local conversation snapshot.
+  readonly feedback?: MessageFeedback;
 }
 
 export interface ChatFailure {
@@ -55,7 +58,9 @@ export interface UseChatResult {
     options?: SendOptions,
   ) => Promise<boolean>;
   readonly retry: () => Promise<void>;
+  readonly cancelCurrentResponse: () => void;
   readonly reset: () => void;
+  readonly setMessageFeedback: (messageId: string, feedback: MessageFeedback) => void;
 }
 
 
@@ -136,10 +141,15 @@ function parseMessages(value: unknown): ChatMessage[] {
       typeof content === "string"
     ) {
       const thumbs = parseThumbs(raw.thumbs);
+      const feedback = readMessageFeedback(raw.feedback);
 
-      result.push(
-        thumbs.length > 0 ? { id, role, content, thumbs } : { id, role, content },
-      );
+      result.push({
+        id,
+        role,
+        content,
+        ...(thumbs.length > 0 ? { thumbs } : {}),
+        ...(feedback ? { feedback } : {}),
+      });
     }
   }
 
@@ -206,6 +216,7 @@ function saveSession(
           role: message.role,
           content: message.content,
           ...(message.thumbs ? { thumbs: message.thumbs } : {}),
+          ...(message.feedback ? { feedback: message.feedback } : {}),
         })),
         savedAt: Date.now(),
       });
@@ -490,6 +501,19 @@ export function useChat(): UseChatResult {
     [dispatchMessage],
   );
 
+  const setMessageFeedback = useCallback(
+    (messageId: string, feedback: MessageFeedback): void => {
+      setMessages((previous) =>
+        previous.map((message) =>
+          message.id === messageId && message.role === "assistant"
+            ? withMessageFeedback(message, feedback)
+            : message,
+        ),
+      );
+    },
+    [],
+  );
+
   const retry = useCallback(async (): Promise<void> => {
     const text = failedTextRef.current;
 
@@ -507,6 +531,27 @@ export function useChat(): UseChatResult {
       failedVideoModelRef.current,
     );
   }, [dispatchMessage]);
+
+  const cancelCurrentResponse = useCallback((): void => {
+    if (!sendingRef.current && abortRef.current === null) return;
+    generationRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    const partialId = assistantIdRef.current;
+    if (partialId !== null) {
+      setMessages((previous) => previous.filter((message) => message.id !== partialId));
+    }
+    sendingRef.current = false;
+    failedTextRef.current = null;
+    failedLocationRef.current = null;
+    failedPhotosRef.current = [];
+    failedModeRef.current = null;
+    failedVideoModelRef.current = null;
+    resetStreamState();
+    setError(null);
+    setIsSending(false);
+    setIsStreaming(false);
+  }, [resetStreamState]);
 
   const reset = useCallback((): void => {
     generationRef.current += 1;
@@ -598,7 +643,9 @@ export function useChat(): UseChatResult {
     canRetry: error !== null && error.retryable,
     sendMessage,
     retry,
+    cancelCurrentResponse,
     reset,
+    setMessageFeedback,
   };
 }
 

@@ -8,70 +8,13 @@
 // is replaced. They stop quick repeated use and double work on a warm
 // instance, which is the common case; they are not a hard global quota.
 
-type Clock = () => number;
+import type { Clock } from "../_shared/rateLimit.ts";
+export { createRateLimiter } from "../_shared/rateLimit.ts";
+export type { RateDecision, RateLimiter } from "../_shared/rateLimit.ts";
 
 // ---------------------------------------------------------------------------
 // Rate limit: at most `max` requests per `windowMs` for each key (the user).
 // ---------------------------------------------------------------------------
-
-export interface RateDecision {
-  readonly allowed: boolean;
-  // When not allowed: whole seconds until the next request would be accepted.
-  readonly retryAfterSeconds: number;
-}
-
-export interface RateLimiter {
-  readonly check: (key: string) => RateDecision;
-}
-
-const MAX_TRACKED_KEYS = 5_000;
-
-export function createRateLimiter(
-  max: number,
-  windowMs: number,
-  now: Clock = Date.now,
-): RateLimiter {
-  const hits = new Map<string, number[]>();
-
-  return {
-    check(key: string): RateDecision {
-      const current = now();
-      const recent = (hits.get(key) ?? []).filter(
-        (time) => current - time < windowMs,
-      );
-
-      if (recent.length >= max) {
-        hits.set(key, recent);
-
-        const oldest = recent[0] ?? current;
-
-        return {
-          allowed: false,
-          retryAfterSeconds: Math.max(
-            1,
-            Math.ceil((oldest + windowMs - current) / 1000),
-          ),
-        };
-      }
-
-      recent.push(current);
-
-      // Re-inserted so the map stays ordered by last use.
-      hits.delete(key);
-      hits.set(key, recent);
-
-      if (hits.size > MAX_TRACKED_KEYS) {
-        const oldestKey = hits.keys().next().value;
-
-        if (oldestKey !== undefined) {
-          hits.delete(oldestKey);
-        }
-      }
-
-      return { allowed: true, retryAfterSeconds: 0 };
-    },
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Replay guard: the same request (same key) is worked on once.

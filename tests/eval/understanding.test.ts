@@ -192,7 +192,7 @@ const fakeTools: ToolDefinition[] = [
 const signal = new AbortController().signal;
 
 test("failure: router error, empty answer, junk answer and timeout all fall back to every tool", async () => {
-  const messages: AIMessage[] = [{ role: "user", content: "سلام، حالت چطوره؟" }];
+  const messages: AIMessage[] = [{ role: "user", content: "سلام، درباره ویدیوم یه سؤال دارم." }];
 
   const behaviours: Array<() => Promise<string | null>> = [
     async () => {
@@ -217,7 +217,7 @@ test("failure: an already stopped request reaches the router already aborted", a
 
   let sawAbortedSignal = false;
   const decision = await routeCapability(
-    [{ role: "user", content: "hello" }],
+    [{ role: "user", content: "hello, please make a video" }],
     stopped.signal,
     async (_messages, innerSignal) => {
       sawAbortedSignal = innerSignal.aborted;
