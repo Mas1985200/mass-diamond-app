@@ -36,7 +36,7 @@ const MAX_CONTEXT_SEND_CHARS = 1000;
 const ATTEMPT_TIMEOUT_MS = 45_000;
 const CLOUD_PREVIEW_INTERVAL_MS = 5_000; // Keep the fallback below the transcription endpoint rate limit.
 const VOICE_ACTIVITY_THRESHOLD = 0.012;
-const VOICE_SILENCE_END_MS = 1_100;
+const VOICE_SILENCE_END_MS = 1_800;
 
 const MIME_CANDIDATES: readonly string[] = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
