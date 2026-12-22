@@ -302,6 +302,13 @@ export function useVoiceInput(options: VoiceInputOptions): VoiceInput {
   // Do not invoke browser-vendor speech recognition without a separate consent.
   // The standard microphone path keeps its existing authenticated server transcription.
   const startLivePreview = useCallback((session: number): boolean => {
+    // The deployed transcribe Edge Function must understand preview=true before
+    // five-second chunks are enabled; otherwise every chunk would run the
+    // expensive final Persian correction model. Keep this off by default.
+    if (import.meta.env.VITE_TRANSCRIBE_PREVIEW_SAFE !== "true") {
+      setLivePreviewSupported(false);
+      return false;
+    }
     return startCloudMixedLanguagePreview(session);
   }, [startCloudMixedLanguagePreview]);
 
