@@ -4,7 +4,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { namesDisagree } from "../../supabase/functions/ai-chat/tools/places-name.ts";
+import {
+  namesDisagree,
+  placeTitleMatchesQuery,
+} from "../../supabase/functions/ai-chat/tools/places-name.ts";
 
 test("same name, a longer name that contains it, and spelling variants agree", () => {
   assert.equal(namesDisagree("زیباشهر", "زیباشهر"), false);
@@ -36,4 +39,16 @@ test("empty names and names without words never disagree", () => {
   assert.equal(namesDisagree("", "زیباشهر"), false);
   assert.equal(namesDisagree("زیباشهر", "  "), false);
   assert.equal(namesDisagree("۱", "۲"), false);
+});
+
+
+test("Wikipedia place title matching ignores generic settlement descriptors", () => {
+  assert.equal(placeTitleMatchesQuery("محمدیه (قزوین)", "شهرک محمدیه"), true);
+  assert.equal(
+    placeTitleMatchesQuery("Mohammadiyeh", "Mohammadiyeh residential town"),
+    true,
+  );
+  assert.equal(placeTitleMatchesQuery("محمدیه (قزوین)", "محمدیه"), true);
+  assert.equal(placeTitleMatchesQuery("پارک جمشیدیه", "شهرک محمدیه"), false);
+  assert.equal(placeTitleMatchesQuery("قزوین", "شهرک"), false);
 });
