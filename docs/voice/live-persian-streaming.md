@@ -10,7 +10,7 @@
 - The microphone remains active while tiny-ava speaks, so the user can barge in. Browser echo cancellation and noise suppression are enabled; headphones are recommended to reduce speaker echo and false interruptions.
 - The existing local tiny-ava TTS remains the output voice. No user voice cloning is included.
 - The regular microphone dictation path remains separate and authenticated. It records the full utterance and uses server-side Whisper auto-language detection plus conservative Persian correction; browser-vendor SpeechRecognition is not invoked implicitly.
-- While recording, the best-effort live preview sends independent five-second chunks to Whisper. These preview-only requests skip the correction LLM to reduce repeated model calls; the final full recording remains authoritative and receives the normal correction pass.
+- Optional live preview can send independent five-second chunks to Whisper, and the branch marks these requests as preview-only so they skip the correction LLM. It is gated off by default with `VITE_TRANSCRIBE_PREVIEW_SAFE`; enable it only after the deployed `transcribe` Edge Function understands `preview=true`. The current production function is v279, so keep the flag unset until the updated function is explicitly deployed. The final full recording remains authoritative and receives the normal correction pass.
 
 ## Endpoint and regional limitation
 
