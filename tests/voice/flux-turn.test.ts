@@ -13,21 +13,13 @@ test("Flux StartOfTurn and Update events are parsed for live UI and interruption
   );
 });
 
-test("Flux EagerEndOfTurn prepares early and TurnResumed cancels speculation", () => {
+test("Flux speculative events are ignored until the server can safely commit prepared replies", () => {
   assert.deepEqual(
     parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, -1),
-    { kind: "eager", transcript: "سلام", turnIndex: 0 },
-  );
-  assert.deepEqual(
-    parseFluxTurnMessage({ type: "TurnInfo", event: "TurnResumed" }, -1),
-    { kind: "resumed" },
-  );
-  assert.deepEqual(
-    parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, -1, 0),
     { kind: "ignore" },
   );
   assert.deepEqual(
-    parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, 0),
+    parseFluxTurnMessage({ type: "TurnInfo", event: "TurnResumed", turn_index: 0 }, -1),
     { kind: "ignore" },
   );
 });
