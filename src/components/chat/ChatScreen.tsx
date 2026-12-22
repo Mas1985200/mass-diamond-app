@@ -774,9 +774,11 @@ export default function ChatScreen() {
                   ? (language === "fa" ? "دارم پاسخ می‌دم…" : "Speaking…")
                   : voiceChatInputState === "connecting"
                     ? (language === "fa" ? "دارم به تشخیص گفتار وصل می‌شم…" : "Connecting to live speech…")
-                    : voiceChatInputState === "recording"
-                      ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
-                      : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
+                    : voiceChatInputState === "transcribing"
+                      ? (language === "fa" ? "دارم صدات رو تبدیل به متن می‌کنم…" : "Transcribing…")
+                      : voiceChatInputState === "recording"
+                        ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
+                        : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
             </p>
             <p className="mb-5 max-w-sm text-xs leading-6 text-text-subtle">
               {language === "fa" ? "هر وقت صحبتت تمام شد، کمی مکث کن تا پاسخ بدهم." : "Pause briefly when you finish speaking and I’ll respond."}
@@ -815,14 +817,11 @@ export default function ChatScreen() {
                   void liveVoice.start();
                 }
               }}
-              disabled={voiceChatInputState === "connecting" || voiceChatInputState === "transcribing" || isSending || isStreaming}
+              disabled={voiceChatInputState === "connecting" || voiceChatInputState === "transcribing" || isSending || isStreaming || (voiceChatFallbackRef.current && speech.isSpeaking)}
               aria-label={voiceChatInputState === "recording" ? (language === "fa" ? "توقف شنیدن" : "Stop listening") : (language === "fa" ? "شروع شنیدن" : "Start listening")}
               className={`flex h-16 w-16 items-center justify-center rounded-full border transition disabled:opacity-40 ${voiceChatInputState === "recording" ? "border-red-300/50 bg-red-400/15 text-red-200" : "border-primary/50 bg-primary text-[#03140a] shadow-[0_0_28px_rgba(57,255,136,0.22)]"}`}
             >
               {voiceChatInputState === "recording" ? <StopIcon /> : <MicIcon />}
-            </button>
-            <button type="button" onClick={toggleVoiceChat} aria-label={language === "fa" ? "پایان مکالمه صوتی" : "End voice conversation"} className="flex h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 text-sm text-text-subtle transition hover:border-red-400/40 hover:text-red-300">
-              {language === "fa" ? "پایان مکالمه" : "End conversation"}
             </button>
             {deepgramConsentAccepted && (
               <button type="button" onClick={revokeVoiceConsent} className="text-xs text-text-subtle underline underline-offset-4">
