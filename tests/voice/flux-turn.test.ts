@@ -13,6 +13,21 @@ test("Flux StartOfTurn and Update events are parsed for live UI and interruption
   );
 });
 
+test("Flux EagerEndOfTurn prepares early and TurnResumed cancels speculation", () => {
+  assert.deepEqual(
+    parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, -1),
+    { kind: "eager", transcript: "سلام", turnIndex: 0 },
+  );
+  assert.deepEqual(
+    parseFluxTurnMessage({ type: "TurnInfo", event: "TurnResumed" }, -1),
+    { kind: "resumed" },
+  );
+  assert.deepEqual(
+    parseFluxTurnMessage({ type: "TurnInfo", event: "EagerEndOfTurn", transcript: "سلام", turn_index: 0 }, 0),
+    { kind: "ignore" },
+  );
+});
+
 test("Flux EndOfTurn emits the final transcript once per turn", () => {
   assert.deepEqual(
     parseFluxTurnMessage({ type: "TurnInfo", event: "EndOfTurn", transcript: "سلام", turn_index: 0 }, -1),
