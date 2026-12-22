@@ -888,7 +888,6 @@ export default function ChatScreen() {
               );
               const initialImages = precedingImageMessage?.imageData;
               const textOnly = parts.filter((p): p is { kind: "text"; text: string } => p.kind === "text").map(p => p.text).join(" ");
-              const speechLang = getSpeechLang(textOnly, language);
 
               return (
                 <li key={message.id} className="w-full">
@@ -1021,10 +1020,7 @@ function StopIcon() { return (<svg {...iconProps()}><rect x="7" y="7" width="10"
 function SignOutIcon() { return (<svg {...iconProps()}><path d="M9 4H5v16h4" /><path d="m16 8 4 4-4 4" /><path d="M20 12H9" /></svg>); }
 function BackIcon() { return (<svg {...iconProps()}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>); }
 function DownIcon() { return (<svg {...iconProps()}><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>); }
-function SpeakerIcon() { return (<svg {...iconProps()}><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>); }
 
-function PauseIcon() { return (<svg {...iconProps()}><path d="M8 5v14" /><path d="M16 5v14" /></svg>); }
-function PlayIcon() { return (<svg {...iconProps()}><path d="m8 5 11 7-11 7z" /></svg>); }
 function ThumbUpIcon() { return (<svg {...iconProps()}><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" /><path d="M7 10 11 3a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2l-1.5 8a2 2 0 0 1-2 2H7" /></svg>); }
 function ThumbDownIcon() { return (<svg {...iconProps()}><path d="M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2z" /><path d="m7 14 4 7a2 2 0 0 0 2-2v-4h5a2 2 0 0 0 2-2l-1.5-8a2 2 0 0 0-2-2H7" /></svg>); }
 
