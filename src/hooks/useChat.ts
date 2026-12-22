@@ -479,8 +479,6 @@ export function useChat(): UseChatResult {
 
   const sendMessage = useCallback(
     async (raw: string, options?: SendOptions): Promise<boolean> => {
-      preparedRef.current?.controller.abort();
-      preparedRef.current = null;
       const text = raw.trim();
       const photos = options?.photos ?? [];
 
