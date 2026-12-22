@@ -76,8 +76,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
     });
 
     if (!response.ok) {
-      // Never return the provider response or secret-bearing headers to the client.
-      return json({ error: "VOICE_TOKEN_UNAVAILABLE" }, 502);
+      // Log only non-sensitive diagnostics. Never log the API key, response body, or token.
+      console.error("Deepgram temporary token grant rejected", {
+        status: response.status,
+        requestId: response.headers.get("dg-request-id") ?? null,
+      });
+      return json({
+        error: response.status === 401 || response.status === 403
+          ? "VOICE_PROVIDER_PERMISSION_DENIED"
+          : response.status === 429
+            ? "VOICE_PROVIDER_RATE_LIMITED"
+            : "VOICE_TOKEN_UNAVAILABLE",
+      }, 502);
     }
 
     const result = await response.json() as { access_token?: string; expires_in?: number };
