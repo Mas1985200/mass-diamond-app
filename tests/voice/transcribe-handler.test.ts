@@ -105,6 +105,7 @@ interface Sent {
   readonly bytes?: number;
   readonly language?: string | null;
   readonly context?: string;
+  readonly preview?: boolean;
 }
 
 async function send(options: Sent): Promise<{
@@ -124,6 +125,7 @@ async function send(options: Sent): Promise<{
   );
   if (options.language !== null) form.append("language", options.language ?? "fa");
   if (options.context) form.append("context", options.context);
+  if (options.preview) form.append("preview", "true");
 
   if (options.requestId) {
     form.append("request_id", options.requestId);
@@ -188,6 +190,24 @@ test("Whisper detects Persian even when the app interface language is English", 
   assert.equal(answer.body.language, "fa");
   assert.equal(lastSpeechLanguage, null);
   assert.equal(lastSpeechPrompt, "");
+});
+
+test("live preview skips the expensive Persian correction model; final transcription remains authoritative", async () => {
+  SETTINGS.GROQ_STT_FIX_MODEL = "llama-3.3-70b-versatile";
+  transcriptionText = "می خوام برم";
+  fixResponseText = "این نباید برای پیش‌نمایش استفاده شود";
+  lastFixRequest = null;
+
+  const preview = await send({ user: "user-preview", preview: true });
+
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.text, "می خوام برم");
+  assert.equal(preview.body.corrected, false);
+  assert.equal(lastFixRequest, null);
+
+  SETTINGS.GROQ_STT_FIX_MODEL = "off";
+  transcriptionText = "سلام دنیا";
+  fixResponseText = "سلام دنیا.";
 });
 
 test("conversation context reaches Persian correction without forcing Whisper's language", async () => {
