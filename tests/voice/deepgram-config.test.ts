@@ -12,8 +12,8 @@ test("Persian voice chat uses Flux multilingual v1.5 with Persian and English hi
   assert.equal(url.searchParams.get("sample_rate"), "16000");
   assert.equal(url.searchParams.get("channels"), "1");
   assert.equal(url.searchParams.get("eot_threshold"), "0.7");
-  assert.equal(url.searchParams.get("eager_eot_threshold"), "0.5");
-  assert.equal(url.searchParams.get("eot_timeout_ms"), "2000");
+  assert.equal(url.searchParams.has("eager_eot_threshold"), false);
+  assert.equal(url.searchParams.get("eot_timeout_ms"), "3000");
   assert.equal(url.searchParams.has("token"), false);
 });
 
