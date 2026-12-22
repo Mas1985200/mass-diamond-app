@@ -6,7 +6,7 @@
 - Persian and English are supplied as language hints (fa, en), allowing common Persian/English code-switching.
 - The browser AudioWorklet converts microphone input to 16 kHz mono linear16 PCM and sends 80 ms frames, the chunk size Deepgram recommends for Flux.
 - One WebSocket remains open for the entire voice session, preserving Flux v1.5 cross-turn context.
-- Flux TurnInfo Update events refresh the live transcript; StartOfTurn interrupts active local TTS and cancels an in-progress Mass Diamond chat response; EndOfTurn submits the final transcript to the existing ai-chat flow.
+- Flux TurnInfo Update events refresh the live transcript; StartOfTurn interrupts active local TTS and cancels an in-progress Mass Diamond chat response; EndOfTurn submits the final transcript to the existing ai-chat flow. A manual stop sends ForceEndTurn and waits briefly for the final transcript before closing the stream.
 - The microphone remains active while tiny-ava speaks, so the user can barge in. Browser echo cancellation and noise suppression are enabled; headphones are recommended to reduce speaker echo and false interruptions.
 - The existing local tiny-ava TTS remains the output voice. No user voice cloning is included.
 - The regular one-shot microphone dictation path remains separate on the authenticated server transcription route. Browser-vendor SpeechRecognition is not invoked implicitly.
@@ -43,10 +43,10 @@ Deepgram advertises free signup credits; eligibility and remaining credit are ac
 ## Latency and limitations
 
 - Flux STT provides model-native StartOfTurn and EndOfTurn events. Deepgram reports approximately 260 ms p50 end-of-turn detection at defaults; this is a provider metric, not a guaranteed Mass Diamond end-to-end response time.
-- The current implementation uses EndOfTurn only. EagerEndOfTurn is deliberately not enabled yet because it can trigger extra LLM requests and cost. It can be evaluated after measuring real-device latency.
+- The current implementation uses confirmed EndOfTurn only. EagerEndOfTurn is intentionally disabled: the existing ai-chat endpoint charges message quota and persists a completed exchange before the client confirms the speculative turn. Aborting on TurnResumed cannot undo those server-side effects, so enabling eager mode would risk duplicate or orphaned history and quota consumption. Re-enable it only after a server-side prepare/commit flow stores drafts without quota or history writes and commits exactly once after EndOfTurn.
 - The microphone stays open during TTS and StartOfTurn cancels the current streamed response, but echo can still cause false interruptions on speakerphone. Headphones are recommended.
 - AI generation and local speech synthesis still add latency; the 2–3 second target must be measured on real Android devices.
-- The integration is not yet live: it requires the Deepgram secret and deployment of the new Supabase Edge Function. No production function or Worker has been deployed.
+- The token Edge Function has been deployed with JWT verification; the UI remains on a draft PR. Real authenticated microphone, end-of-turn, interruption, and TTS tests are still required before release.
 
 ## Verification checklist
 
