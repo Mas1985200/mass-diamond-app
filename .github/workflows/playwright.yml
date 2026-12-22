@@ -1,0 +1,42 @@
+name: Playwright E2E
+
+on:
+  push:
+    branches:
+      - test/playwright-e2e
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: npm run test:e2e
+
+      - name: Upload mobile auth screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-auth-375x667
+          path: test-results/mobile-auth-375x667.png
+          if-no-files-found: ignore
+          retention-days: 7
