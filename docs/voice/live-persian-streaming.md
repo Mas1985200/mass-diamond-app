@@ -9,7 +9,8 @@
 - Flux TurnInfo Update events refresh the live transcript; StartOfTurn interrupts active local TTS and cancels an in-progress Mass Diamond chat response; EndOfTurn submits the final transcript to the existing ai-chat flow. A manual stop sends ForceEndTurn and waits briefly for the final transcript before closing the stream.
 - The microphone remains active while tiny-ava speaks, so the user can barge in. Browser echo cancellation and noise suppression are enabled; headphones are recommended to reduce speaker echo and false interruptions.
 - The existing local tiny-ava TTS remains the output voice. No user voice cloning is included.
-- The regular one-shot microphone dictation path remains separate on the authenticated server transcription route. Browser-vendor SpeechRecognition is not invoked implicitly.
+- The regular microphone dictation path remains separate and authenticated. It records the full utterance and uses server-side Whisper auto-language detection plus conservative Persian correction; browser-vendor SpeechRecognition is not invoked implicitly.
+- While recording, the best-effort live preview sends independent five-second chunks to Whisper. These preview-only requests skip the correction LLM to reduce repeated model calls; the final full recording remains authoritative and receives the normal correction pass.
 
 ## Endpoint and regional limitation
 
@@ -43,9 +44,10 @@ Deepgram advertises free signup credits; eligibility and remaining credit are ac
 ## Latency and limitations
 
 - Flux STT provides model-native StartOfTurn and EndOfTurn events. Deepgram reports approximately 260 ms p50 end-of-turn detection at defaults; this is a provider metric, not a guaranteed Mass Diamond end-to-end response time.
-- The current implementation uses confirmed EndOfTurn only. EagerEndOfTurn is intentionally disabled: the existing ai-chat endpoint charges message quota and persists a completed exchange before the client confirms the speculative turn. Aborting on TurnResumed cannot undo those server-side effects, so enabling eager mode would risk duplicate or orphaned history and quota consumption. Re-enable it only after a server-side prepare/commit flow stores drafts without quota or history writes and commits exactly once after EndOfTurn.
-- The microphone stays open during TTS and StartOfTurn cancels the current streamed response, but echo can still cause false interruptions on speakerphone. Headphones are recommended.
-- AI generation and local speech synthesis still add latency; the 2–3 second target must be measured on real Android devices.
+- The current implementation uses confirmed EndOfTurn only, with eot_threshold=0.7 and eot_timeout_ms=4000. The fallback Whisper voice-chat mode ends a turn after 1.8 seconds of measured silence. A manual stop sends ForceEndTurn and waits up to three seconds for the final transcript before closing the live stream.
+- EagerEndOfTurn is intentionally disabled: the existing ai-chat endpoint charges message quota and persists a completed exchange before the client confirms the speculative turn. Aborting on TurnResumed cannot undo those server-side effects, so enabling eager mode would risk duplicate or orphaned history and quota consumption. Re-enable it only after a server-side prepare/commit flow stores drafts without quota or history writes and commits exactly once after EndOfTurn.
+- The microphone stays open during TTS and StartOfTurn cancels the current streamed response. A live connection failure switches to the authenticated Whisper fallback. Echo can still cause false interruptions on speakerphone; headphones are recommended.
+- The first Persian TTS playback downloads approximately 46.5 MB of local model assets (cached afterward), plus the ONNX runtime. AI generation and local speech synthesis add latency; measure each stage on real Android devices.
 - The token Edge Function has been deployed with JWT verification; the UI remains on a draft PR. Real authenticated microphone, end-of-turn, interruption, and TTS tests are still required before release.
 
 ## Verification checklist
@@ -57,6 +59,8 @@ Deepgram advertises free signup credits; eligibility and remaining credit are ac
 - [ ] Test Persian/English code-switching, names, numbers, and short replies across several turns.
 - [ ] Verify the same WebSocket remains open across turns and the microphone remains active during TTS.
 - [ ] Speak while the assistant is talking; verify StartOfTurn stops TTS and cancels the current answer without duplicate messages.
+- [ ] Test manual stop during speech and verify ForceEndTurn returns the final words before closing.
+- [ ] Simulate a live WebSocket disconnect and verify the authenticated Whisper fallback starts without losing the chat session.
 - [ ] Test speakerphone echo and headphones.
 - [ ] Measure time-to-interim, EndOfTurn, first AI token, and first audio playback separately.
 - [ ] Confirm provider-side usage/spend limits before enabling public use.
