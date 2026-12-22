@@ -673,6 +673,9 @@ export default function ChatScreen() {
       setVoiceChatEnabled(false);
       setVoiceChatError("");
       setPendingVoiceText("");
+      eagerVoiceTextRef.current = "";
+      pendingVoicePreparedRef.current = false;
+      cancelPreparedMessage();
       voiceChatAwaitingReplyRef.current = false;
       resetVoiceSpeechQueue();
       liveVoice.cancel();
