@@ -281,7 +281,7 @@ function readClientRequestId(value: FormDataEntryValue | null): string {
 const limiter = createRateLimiter(readLimit(), RATE_WINDOW_MS);
 const replay = createReplayGuard<Snapshot>(REPLAY_TTL_MS, REPLAY_MAX_ENTRIES, (snapshot) => snapshot.status === 200);
 
-async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string): Promise<Snapshot> {
+async function transcribeRecording(requestId: string, apiKey: string, audio: File, name: string, expected: string, context: string, previewOnly = false): Promise<Snapshot> {
   const model = Deno.env.get("GROQ_STT_MODEL")?.trim() || DEFAULT_MODEL;
   // The interface locale is not a reliable signal for the language actually spoken.
   // Leave Whisper language and prompt unset so it can detect the recording itself.
@@ -293,7 +293,7 @@ async function transcribeRecording(requestId: string, apiKey: string, audio: Fil
   let heardText = first.heard.text;
   heardText = preprocessPersian(heardText, transcriptLanguage);
 
-  const repaired = transcriptLanguage === "fa" && heardText ? await repairTranscript(heardText, apiKey, context) : unchanged(heardText, "none");
+  const repaired = !previewOnly && transcriptLanguage === "fa" && heardText ? await repairTranscript(heardText, apiKey, context) : unchanged(heardText, "none");
 
   return await snapshotOf(json({ success: true, text: repaired.text, corrected: repaired.fixed, language: transcriptLanguage, requestId }));
 }
@@ -332,7 +332,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const work = async (): Promise<Snapshot> => {
       const decision = limiter.check(userId);
       if (!decision.allowed) return await snapshotOf(fail(requestId, 429, "RATE_LIMITED", "Too many voice requests. Try again shortly.", true, { "Retry-After": String(decision.retryAfterSeconds) }));
-      return await transcribeRecording(requestId, apiKey, audio, name, expected, context);
+      return await transcribeRecording(requestId, apiKey, audio, name, expected, context, form.get("preview") === "true");
     };
 
     const snapshot = clientRequestId ? await replay.run(`${userId}:${clientRequestId}`, work) : await work();
