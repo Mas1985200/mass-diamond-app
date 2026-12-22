@@ -53,6 +53,9 @@ export interface UseChatResult {
   readonly isStreaming: boolean;
   readonly error: ChatFailure | null;
   readonly canRetry: boolean;
+  readonly prepareMessage: (text: string) => void;
+  readonly commitPreparedMessage: (text: string) => Promise<boolean>;
+  readonly cancelPreparedMessage: () => void;
   readonly sendMessage: (
     text: string,
     options?: SendOptions,
@@ -300,6 +303,7 @@ export function useChat(): UseChatResult {
   const generationRef = useRef(0);
 
   const abortRef = useRef<AbortController | null>(null);
+  const preparedRef = useRef<{ text: string; baseConversationId: string | null; controller: AbortController; promise: Promise<{ content: string; conversationId: string } | null> } | null>(null);
   const assistantIdRef = useRef<string | null>(null);
   const targetRef = useRef("");
 
@@ -310,6 +314,8 @@ export function useChat(): UseChatResult {
 
   useEffect(() => {
     return () => {
+      preparedRef.current?.controller.abort();
+      preparedRef.current = null;
       abortRef.current?.abort();
     };
   }, []);
@@ -477,6 +483,44 @@ export function useChat(): UseChatResult {
     [resetStreamState],
   );
 
+  const prepareMessage = useCallback((raw: string): void => {
+    const text = raw.trim();
+    if (!text || sendingRef.current) return;
+    preparedRef.current?.controller.abort();
+    const controller = new AbortController();
+    const baseConversationId = conversationIdRef.current;
+    const prepared: {
+      text: string;
+      baseConversationId: string | null;
+      controller: AbortController;
+      conversationId?: string;
+      promise: Promise<{ content: string; conversationId: string } | null>;
+    } = {
+      text,
+      baseConversationId,
+      controller,
+      promise: Promise.resolve(null),
+    };
+    prepared.promise = streamChatMessage({
+      message: text,
+      conversationId: baseConversationId,
+      images: [],
+      signal: controller.signal,
+      onMeta: (meta) => { prepared.conversationId = meta.conversationId; },
+      onDelta: () => undefined,
+    }).then((result) => ({
+      content: result.content,
+      conversationId: result.conversationId,
+    })).catch(() => null);
+    preparedRef.current = prepared;
+  }, []);
+
+  const cancelPreparedMessage = useCallback((): void => {
+    const prepared = preparedRef.current;
+    preparedRef.current = null;
+    prepared?.controller.abort();
+  }, []);
+
   const sendMessage = useCallback(
     async (raw: string, options?: SendOptions): Promise<boolean> => {
       const text = raw.trim();
@@ -513,6 +557,41 @@ export function useChat(): UseChatResult {
     },
     [],
   );
+
+  const commitPreparedMessage = useCallback(async (raw: string): Promise<boolean> => {
+    const text = raw.trim();
+    const prepared = preparedRef.current;
+    if (!prepared || prepared.text !== text || prepared.baseConversationId !== conversationIdRef.current) {
+      cancelPreparedMessage();
+      return sendMessage(text);
+    }
+    preparedRef.current = null;
+    if (sendingRef.current) {
+      prepared.controller.abort();
+      return false;
+    }
+    sendingRef.current = true;
+    setIsSending(true);
+    setIsStreaming(false);
+    setError(null);
+    try {
+      const result = await prepared.promise;
+      if (!result || prepared.controller.signal.aborted) {
+        return sendMessage(text);
+      }
+      conversationIdRef.current = result.conversationId;
+      setMessages((previous) => [
+        ...previous,
+        { id: createId(), role: "user", content: text },
+        { id: createId(), role: "assistant", content: result.content },
+      ]);
+      return true;
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+      setIsStreaming(false);
+    }
+  }, [cancelPreparedMessage, sendMessage]);
 
   const retry = useCallback(async (): Promise<void> => {
     const text = failedTextRef.current;
@@ -642,6 +721,9 @@ export function useChat(): UseChatResult {
     error,
     canRetry: error !== null && error.retryable,
     sendMessage,
+    prepareMessage,
+    commitPreparedMessage,
+    cancelPreparedMessage,
     retry,
     cancelCurrentResponse,
     reset,
