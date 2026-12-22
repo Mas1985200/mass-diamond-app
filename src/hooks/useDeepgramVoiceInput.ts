@@ -104,7 +104,11 @@ export function useDeepgramVoiceInput({
 
   const stop = useCallback((): void => {
     const socket = socketRef.current;
-    if (activeRef.current && inTurnRef.current && socket?.readyState === WebSocket.OPEN) {
+    if (activeRef.current && socket?.readyState === WebSocket.OPEN) {
+      // Always ask Flux to flush the latest audio before closing. StartOfTurn
+      // can arrive a little after the first audio frames on mobile networks.
+      // If no turn is active, Flux emits a non-fatal warning and the timeout
+      // below safely closes the otherwise idle stream.
       stopRequestedRef.current = true;
       setState("transcribing");
       try {
