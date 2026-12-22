@@ -887,40 +887,6 @@ export default function ChatScreen() {
                   
                   {textOnly.length > 0 && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5" dir="ltr">
-                      {speech.isSupported && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (speech.speakingId === message.id) {
-                                if (speech.isPaused) speech.resume();
-                                else speech.pause();
-                              } else {
-                                speech.unlockAudio();
-                                speech.speak(textOnly, speechLang, message.id);
-                              }
-                            }}
-                            aria-label={speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}
-                            title={speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}
-                            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition-colors ${speech.speakingId === message.id ? "bg-primary/20 text-primary" : speech.requestedLanguage?.toLowerCase() === speechLang.toLowerCase() && speech.status === "loading-voices" ? "bg-amber-400/10 text-amber-300" : speech.requestedLanguage?.toLowerCase() === speechLang.toLowerCase() && speech.status === "unsupported-language" ? "bg-red-400/10 text-red-300" : speech.requestedLanguage?.toLowerCase() === speechLang.toLowerCase() && speech.status === "error" ? "bg-red-400/10 text-red-300" : "text-text-subtle hover:bg-white/10"}`}
-                          >
-                            {speech.speakingId === message.id && !speech.isPaused ? <PauseIcon /> : speech.speakingId === message.id && speech.isPaused ? <PlayIcon /> : <SpeakerIcon />}
-                            <span>{speech.speakingId === message.id ? (speech.isPaused ? uiText.resumeListen : uiText.pauseListen) : uiText.listen}</span>
-                          </button>
-                          {speech.speakingId === message.id && (
-                            <button
-                              type="button"
-                              onClick={speech.stop}
-                              aria-label={uiText.stopListen}
-                              title={uiText.stopListen}
-                              className="flex items-center gap-1 rounded-full px-2 py-1.5 text-xs text-text-subtle transition-colors hover:bg-white/10"
-                            >
-                              <StopIcon />
-                              <span>{uiText.stopListen}</span>
-                            </button>
-                          )}
-                        </>
-                      )}
                       <button
                         type="button"
                         onClick={() => setMessageFeedback(message.id, "like")}
@@ -941,17 +907,7 @@ export default function ChatScreen() {
                       >
                         <ThumbDownIcon />
                       </button>
-                      {speech.status === "unsupported-language" && speech.requestedLanguage?.toLowerCase() === speechLang.toLowerCase() && (
-                        <span className="basis-full px-2 text-[10px] text-red-400">
-                          {uiText.voiceNotInstalled}
-                        </span>
-                      )}
-                      {speech.status === "loading-voices" && (
-                        <span className="basis-full px-2 text-[10px] text-text-subtle">{uiText.voiceLoading}</span>
-                      )}
-                      {(speech.status === "error" || !speech.isSupported) && (
-                        <span className="basis-full px-2 text-[10px] text-red-400">{uiText.voicePlaybackError}</span>
-                      )}
+
                     </div>
                   )}
                 </li>
