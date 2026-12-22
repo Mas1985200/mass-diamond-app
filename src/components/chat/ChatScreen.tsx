@@ -733,6 +733,7 @@ export default function ChatScreen() {
 
   const micClass = voice.state === "recording" ? `${ROUND_BUTTON_CLASS} border-red-400/60 bg-red-400/15 text-red-300` : `${ROUND_BUTTON_CLASS} text-primary hover:border-[rgba(57,255,136,0.4)]`;
   const micLabel = voice.state === "recording" ? VOICE_LABELS.micStop : voice.state === "transcribing" ? VOICE_LABELS.micBusy : VOICE_LABELS.micIdle;
+  const voiceChatInputState = voiceChatFallbackRef.current ? voice.state : liveVoice.state;
 
   return (
     <div className="relative flex flex-col overflow-hidden" dir={direction} style={{ height: viewportHeight !== null ? `${viewportHeight}px` : "100dvh", touchAction: NO_PAGE_ZOOM }}>
@@ -753,15 +754,15 @@ export default function ChatScreen() {
 
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
             <div className="relative mb-10 flex h-64 w-64 max-w-[72vw] items-center justify-center">
-              <div className={`absolute inset-5 rounded-full bg-primary/10 blur-3xl ${liveVoice.state === "recording" ? "animate-pulse" : ""}`} />
-              <div className={`absolute inset-7 rounded-full border border-primary/15 ${liveVoice.state === "recording" || speech.isSpeaking ? "animate-ping" : ""}`} />
+              <div className={`absolute inset-5 rounded-full bg-primary/10 blur-3xl ${voiceChatInputState === "recording" ? "animate-pulse" : ""}`} />
+              <div className={`absolute inset-7 rounded-full border border-primary/15 ${voiceChatInputState === "recording" || speech.isSpeaking ? "animate-ping" : ""}`} />
               <div className="absolute inset-12 rounded-full border border-primary/25" />
-              <div className={`relative flex h-32 w-32 items-center justify-center rounded-full border border-primary/50 bg-[radial-gradient(circle_at_35%_30%,rgba(180,255,215,0.95),rgba(57,255,136,0.65)_28%,rgba(8,55,32,0.96)_72%)] shadow-[0_0_45px_rgba(57,255,136,0.30),inset_0_0_30px_rgba(255,255,255,0.16)] ${liveVoice.state === "recording" || speech.isSpeaking ? "scale-105" : "scale-100"} transition-transform duration-700`}>
+              <div className={`relative flex h-32 w-32 items-center justify-center rounded-full border border-primary/50 bg-[radial-gradient(circle_at_35%_30%,rgba(180,255,215,0.95),rgba(57,255,136,0.65)_28%,rgba(8,55,32,0.96)_72%)] shadow-[0_0_45px_rgba(57,255,136,0.30),inset_0_0_30px_rgba(255,255,255,0.16)] ${voiceChatInputState === "recording" || speech.isSpeaking ? "scale-105" : "scale-100"} transition-transform duration-700`}>
                 <div className="h-14 w-14 rounded-full bg-[#eafff2]/70 blur-xl" />
               </div>
               <div className="absolute bottom-3 flex items-center gap-1.5">
                 {[0, 1, 2, 3, 4].map((item) => (
-                  <span key={item} className={`w-1 rounded-full bg-primary/80 ${liveVoice.state === "recording" || speech.isSpeaking ? "animate-pulse" : ""}`} style={{ height: `${8 + (item % 3) * 5}px`, animationDelay: `${item * 110}ms` }} />
+                  <span key={item} className={`w-1 rounded-full bg-primary/80 ${voiceChatInputState === "recording" || speech.isSpeaking ? "animate-pulse" : ""}`} style={{ height: `${8 + (item % 3) * 5}px`, animationDelay: `${item * 110}ms` }} />
                 ))}
               </div>
             </div>
@@ -771,9 +772,9 @@ export default function ChatScreen() {
                 ? (language === "fa" ? "دارم فکر می‌کنم…" : "Thinking…")
                 : speech.isSpeaking
                   ? (language === "fa" ? "دارم پاسخ می‌دم…" : "Speaking…")
-                  : liveVoice.state === "connecting"
+                  : voiceChatInputState === "connecting"
                     ? (language === "fa" ? "دارم به تشخیص گفتار وصل می‌شم…" : "Connecting to live speech…")
-                    : liveVoice.state === "recording"
+                    : voiceChatInputState === "recording"
                       ? (language === "fa" ? "دارم گوش می‌دم…" : "Listening…")
                       : (language === "fa" ? "گوش به زنگم؛ صحبت کن" : "I'm listening")}
             </p>
@@ -796,6 +797,16 @@ export default function ChatScreen() {
             <button
               type="button"
               onClick={() => {
+                if (voiceChatFallbackRef.current) {
+                  if (voice.state === "recording") voice.stop();
+                  else if (voice.state === "idle") {
+                    speech.unlockAudio();
+                    speech.stop();
+                    setVoiceChatError("");
+                    void voice.start({ autoStopOnSilence: true });
+                  }
+                  return;
+                }
                 if (liveVoice.state === "recording") liveVoice.stop();
                 else if (liveVoice.state === "idle") {
                   speech.unlockAudio();
@@ -804,11 +815,11 @@ export default function ChatScreen() {
                   void liveVoice.start();
                 }
               }}
-              disabled={liveVoice.state === "connecting" || liveVoice.state === "transcribing" || isSending || isStreaming}
-              aria-label={liveVoice.state === "recording" ? (language === "fa" ? "توقف شنیدن" : "Stop listening") : (language === "fa" ? "شروع شنیدن" : "Start listening")}
-              className={`flex h-16 w-16 items-center justify-center rounded-full border transition disabled:opacity-40 ${liveVoice.state === "recording" ? "border-red-300/50 bg-red-400/15 text-red-200" : "border-primary/50 bg-primary text-[#03140a] shadow-[0_0_28px_rgba(57,255,136,0.22)]"}`}
+              disabled={voiceChatInputState === "connecting" || voiceChatInputState === "transcribing" || isSending || isStreaming}
+              aria-label={voiceChatInputState === "recording" ? (language === "fa" ? "توقف شنیدن" : "Stop listening") : (language === "fa" ? "شروع شنیدن" : "Start listening")}
+              className={`flex h-16 w-16 items-center justify-center rounded-full border transition disabled:opacity-40 ${voiceChatInputState === "recording" ? "border-red-300/50 bg-red-400/15 text-red-200" : "border-primary/50 bg-primary text-[#03140a] shadow-[0_0_28px_rgba(57,255,136,0.22)]"}`}
             >
-              {liveVoice.state === "recording" ? <StopIcon /> : <MicIcon />}
+              {voiceChatInputState === "recording" ? <StopIcon /> : <MicIcon />}
             </button>
             <button type="button" onClick={toggleVoiceChat} aria-label={language === "fa" ? "پایان مکالمه صوتی" : "End voice conversation"} className="flex h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 text-sm text-text-subtle transition hover:border-red-400/40 hover:text-red-300">
               {language === "fa" ? "پایان مکالمه" : "End conversation"}
