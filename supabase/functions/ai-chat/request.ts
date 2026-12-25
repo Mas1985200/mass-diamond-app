@@ -78,7 +78,7 @@ export function parseRequestBody(value: unknown): ChatRequestBody {
     timeZone,
     location: parseGeoPoint(value.location),
     images: parseImages(value.images),
-    mode: parseMode(value.mode),
+    mode: value.mode === "voice" ? "voice" : parseMode(value.mode),
     // Only the video mode has a model chooser.
     videoModel: parseMode(value.mode) ? parseVideoModel(value.videoModel) : undefined,
   };
