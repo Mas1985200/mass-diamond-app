@@ -35,7 +35,7 @@ export function answerEffort(): ReasoningEffort {
 // for it, so a round that must call a tool thinks one step lower than the
 // round that writes the answer.
 export function effortFor(tools: ToolOptions): ReasoningEffort {
-  const effort = tools === null ? "low" : answerEffort();
+  const effort = answerEffort();
 
   if (tools !== null && tools.toolChoice === "required" && effort === "high") {
     return "medium";
