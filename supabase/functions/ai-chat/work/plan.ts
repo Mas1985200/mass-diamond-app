@@ -73,8 +73,14 @@ export function validateWorkPlan(input: unknown): PlanValidation {
     if (dependsOn.includes(id)) errors.push("Step " + id + " cannot depend on itself.");
 
     if (typeof raw.requiresApproval !== "boolean") errors.push("steps[" + index + "].requiresApproval must be a boolean.");
-    // Never let model output downgrade a high-risk action's approval requirement.
-    const requiresApproval = raw.requiresApproval === true || risk === "high";
+    // Do not trust the model's risk label alone. Operator actions and obvious
+    // external/irreversible operations always require a user approval gate.
+    const approvalKeywords = /\\b(deploy|publish|delete|remove|purchase|payment|charge|send|email|merge|production|release|transfer)\\b/i;
+    const needsApproval =
+      risk === "high" ||
+      role === "operator" ||
+      approvalKeywords.test(stepTitle + " " + objective);
+    const requiresApproval = raw.requiresApproval === true || needsApproval;
     steps.push({ id, title: stepTitle, objective, expectedOutput, role, risk, dependsOn, requiresApproval });
   }
 
