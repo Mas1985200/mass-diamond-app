@@ -75,7 +75,7 @@ export function validateWorkPlan(input: unknown): PlanValidation {
     if (typeof raw.requiresApproval !== "boolean") errors.push("steps[" + index + "].requiresApproval must be a boolean.");
     // Do not trust the model's risk label alone. Operator actions and obvious
     // external/irreversible operations always require a user approval gate.
-    const approvalKeywords = /\\b(deploy|publish|delete|remove|purchase|payment|charge|send|email|merge|production|release|transfer)\\b/i;
+    const approvalKeywords = /\b(deploy|publish|delete|remove|purchase|payment|charge|send|email|merge|production|release|transfer)\b/i;
     const needsApproval =
       risk === "high" ||
       role === "operator" ||
