@@ -267,13 +267,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     const [storedHistory, facts, summaries] = await Promise.all([
       loadHistory(adminClient, user.id, conversationId),
-      loadFacts(adminClient, user.id),
+      body.mode === "voice" ? Promise.resolve<string[]>([]) : loadFacts(adminClient, user.id),
       wantsRecall
         ? loadRecentSummaries(adminClient, user.id, conversationId)
         : Promise.resolve<string[]>([]),
     ]);
 
-    const history = trimHistory(storedHistory);
+    const history = body.mode === "voice"
+      ? trimHistory(storedHistory.slice(-6)).map((item) => ({ ...item, content: item.content.slice(-700) }))
+      : trimHistory(storedHistory);
     const memory: MemoryContext = { facts, summaries };
     const activeUserId = user.id;
 
@@ -316,7 +318,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     // In a new chat the previous chat is summarized shortly after the answer
     // starts, so the next new chat can recall it.
-    if (isNewConversation && !wantsRecall) {
+    if (isNewConversation && !wantsRecall && body.mode !== "voice") {
       const currentId = conversationId;
 
       runInBackground(
@@ -405,7 +407,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       // It starts beside the router, so no time is lost; it is dropped when
       // the turn turns out to be about making a video.
       const startedIllustration: Promise<readonly PhotoItem[]> | null =
-        photos.length === 0 && body.mode !== "video"
+        photos.length === 0 && body.mode !== "video" && body.mode !== "voice"
           ? prepareIllustration(conversation, master.signal)
           : null;
 
@@ -413,9 +415,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
       // and tools the model receives (null = unknown: everything except the
       // video tool). The /video address always means video.
       const capability: Capability | null =
-        body.mode === "video"
-          ? "video"
-          : await routeCapability(conversation, master.signal);
+        body.mode === "voice"
+          ? "attach"
+          : body.mode === "video"
+            ? "video"
+            : await routeCapability(conversation, master.signal);
       const videoMode = capability === "video";
       const illustration = videoMode ? null : startedIllustration;
 
@@ -425,12 +429,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
         void startedIllustration?.catch(() => undefined);
       }
 
-      const basePrompt = buildSystemPrompt(
-        ctx,
-        memory,
-        capability,
-        photos.length,
-      );
+      const basePrompt = body.mode === "voice"
+        ? (ctx.lang === "fa"
+          ? "تو دستیار صوتی Mass Diamond هستی. فارسی طبیعی، روان و محاوره‌ای صحبت کن. پاسخ را مستقیم، کوتاه و دوستانه بده؛ معمولاً ۱ تا ۴ جمله. برای مکالمهٔ عادی هیچ ابزار، جست‌وجو یا مقدمهٔ طولانی لازم نیست. از متن و سابقهٔ کوتاه گفتگو برای فهم منظور استفاده کن. اگر پرسش مبهم است فقط یک سؤال کوتاه بپرس. اطلاعات، عدد یا خبر روز را حدس نزن؛ اگر موضوع به اطلاعات زنده نیاز دارد، شفاف بگو که برای بررسی دقیق باید جست‌وجو انجام شود. در موضوعات پزشکی تشخیص یا تجویز شخصی نده؛ در خطر فوری، مراجعهٔ فوری به اورژانس را توصیه کن. متن گفتار ممکن است خطای تشخیص داشته باشد؛ فقط خطاهای واضح را اصلاح کن و اگر معنی نامشخص است سؤال کن. بدون سلام تکراری یا توضیح دربارهٔ ابزارها جواب بده."
+          : "You are Mass Diamond's voice assistant. Reply naturally and conversationally in the user's language. Be direct, concise and warm, usually 1–4 sentences. For ordinary conversation, do not use tools, web search, or long introductions. Use the short conversation history to understand context. If unclear, ask one brief question. Never guess current facts, numbers, or news; say when live lookup is needed. For medical topics, do not diagnose or prescribe; advise emergency help for immediate danger. Speech transcripts may contain recognition errors: silently fix only obvious errors and ask if meaning is unclear. Avoid repeated greetings and do not mention internal tools.")
+        : buildSystemPrompt(ctx, memory, capability, photos.length);
 
       const aiMessages: AIMessage[] = [
         {

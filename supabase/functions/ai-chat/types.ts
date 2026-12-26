@@ -20,7 +20,7 @@ export type ChatRequestBody = {
   readonly images: readonly string[];
   // The chat mode the app is in. Only "video" (make a video) is sent today;
   // every other mode is just a hint in the app and stays undefined here.
-  readonly mode?: "video";
+  readonly mode?: "video" | "voice";
   // The video model the person picked in the video model chooser. Absent for
   // "auto" and outside the video mode; the chat then lets the engine choose.
   readonly videoModel?: string;
