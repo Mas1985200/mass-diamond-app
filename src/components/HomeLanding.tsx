@@ -105,6 +105,7 @@ export default function HomeLanding({ onEnter }: HomeLandingProps) {
   const [homeLanguage, setHomeLanguage] = useState<"fa" | "en">("fa");
   const [menuOpen, setMenuOpen] = useState(true);
   const isPersian = homeLanguage === "fa";
+  const direction = isPersian ? "rtl" : "ltr";
   const text = isPersian ? copy.fa : copy.en;
   const switchLanguage = () => { const next = isPersian ? "en" : "fa"; setHomeLanguage(next); setLanguage(next); };
   const menuKinds = ["home", "trade", "video", "audio", "assistant", "folder", "settings", "support"];
