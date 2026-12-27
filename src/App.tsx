@@ -5,7 +5,7 @@ import { supabase } from "./lib/supabase";
 import { I18nProvider } from "./i18n/I18nProvider";
 import Auth from "./components/auth/Auth";
 import ChatScreen from "./components/chat/ChatScreen";
-import HomeLanding from "./components/HomeLanding";
+import HomeLanding, { type HomeLaunch } from "./components/HomeLanding";
 
 const SESSION_WAIT_MS = 6000;
 
@@ -22,6 +22,16 @@ function AppGate() {
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [hasEntered, setHasEntered] = useState(false);
+  const [launch, setLaunch] = useState<HomeLaunch>({});
+
+  const handleLaunch = (next: HomeLaunch) => {
+    setLaunch(next);
+    const path = next.mode === "video" ? "/video" : "/";
+    if (window.location.pathname !== path) {
+      window.history.replaceState(window.history.state, "", path);
+    }
+    setHasEntered(true);
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -66,7 +76,7 @@ function AppGate() {
   }
 
   if (!hasEntered) {
-    return <HomeLanding onEnter={() => setHasEntered(true)} />;
+    return <HomeLanding onLaunch={handleLaunch} />;
   }
 
   if (isLoadingSession) {
@@ -81,5 +91,5 @@ function AppGate() {
     return <Auth supabase={supabase} />;
   }
 
-  return <ChatScreen />;
+  return <ChatScreen initialPrompt={launch.prompt ?? ""} />;
 }
