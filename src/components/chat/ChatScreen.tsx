@@ -350,6 +350,7 @@ export default function ChatScreen({ initialPrompt = "", initialVoice = false }:
   const [pendingVoiceText, setPendingVoiceText] = useState("");
   const voiceChatEnabledRef = useRef(false);
   const initialVoiceStartedRef = useRef(false);
+  const launchResetRef = useRef(false);
   const voiceChatAwaitingReplyRef = useRef(false);
   const voiceChatFallbackRef = useRef(false);
   const voiceSpeechQueueRef = useRef<string[]>([]);
@@ -364,6 +365,13 @@ export default function ChatScreen({ initialPrompt = "", initialVoice = false }:
 
   const draftRef = useRef(draft); const messagesRef = useRef(messages);
   useEffect(() => { draftRef.current = draft; messagesRef.current = messages; });
+
+  useEffect(() => {
+    const startsFeatureConversation = Boolean(initialPrompt.trim() || initialVoice || initialModeId(window.location.pathname));
+    if (!startsFeatureConversation || launchResetRef.current) return;
+    launchResetRef.current = true;
+    reset();
+  }, [initialPrompt, initialVoice, reset]);
 
   const baseDraftRef = useRef("");
 
