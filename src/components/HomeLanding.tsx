@@ -137,8 +137,8 @@ export default function HomeLanding({ onEnter }: HomeLandingProps) {
           <div className="md-reference-eyebrow"><span className="md-reference-live-dot" />One app. Every need. Anywhere in the world.</div>
           <h1><span>Hello, I’m</span><strong>Mass Diamond</strong></h1>
           <p className="md-reference-subtitle" dir={direction}>{text.tagline}</p>
-          <button className="md-reference-prompt" type="button" onClick={onEnter} dir={direction}>
-            <span className="md-reference-prompt-symbol">✧</span><span>{text.prompt}</span><span className="md-reference-prompt-submit">➜</span>
+          <button className="md-reference-prompt" type="button" onClick={onEnter} dir="ltr">
+            <span className="md-reference-prompt-symbol">✧</span><span className="md-reference-prompt-text" dir={direction}>{text.prompt}</span><span className="md-reference-prompt-submit">➜</span>
           </button>
         </div>
         <div className="md-reference-visual-right"><EarthPlanet /></div>
