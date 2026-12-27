@@ -7,6 +7,7 @@ import Auth from "./components/auth/Auth";
 import ChatScreen from "./components/chat/ChatScreen";
 import HomeLanding, { type HomeLaunch } from "./components/HomeLanding";
 import WorkspaceModule from "./features/workspace/WorkspaceModule";
+import ImageStudio from "./features/images/ImageStudio";
 
 const SESSION_WAIT_MS = 6000;
 
@@ -90,6 +91,10 @@ function AppGate() {
 
   if (!session) {
     return <Auth supabase={supabase} />;
+  }
+
+  if (launch.mode === "image") {
+    return <ImageStudio onBack={() => setLaunch({})} />;
   }
 
   if (launch.mode === "workspace" && launch.domain) {
