@@ -91,5 +91,5 @@ function AppGate() {
     return <Auth supabase={supabase} />;
   }
 
-  return <ChatScreen initialPrompt={launch.prompt ?? ""} />;
+  return <ChatScreen initialPrompt={launch.prompt ?? ""} initialVoice={launch.mode === "voice"} />;
 }
