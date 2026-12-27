@@ -96,8 +96,8 @@ export default function WorkspaceModule({ domain, onBack, onAskAI }: Props) {
   const [error, setError] = useState("");
 
   const labels = isPersian
-    ? { back: "بازگشت", private: "پرونده‌ها فقط برای حساب خودت قابل مشاهده‌اند. آگهی عمومی، پرداخت و انتشار تبلیغ هنوز فعال نیست.", saved: "پرونده‌های ذخیره‌شده", empty: "هنوز موردی ثبت نکرده‌ای.", delete: "حذف", cancel: "انصراف", loading: "در حال بارگذاری…", failed: "ذخیره یا دریافت اطلاعات انجام نشد. دوباره تلاش کن.", titleRequired: "عنوان و دست‌کم یک فیلد را تکمیل کن.", noSession: "برای استفاده از این بخش وارد حساب شو." }
-    : { back: "Back", private: "Records are private to your account. Public listings, payments and ad publishing are not enabled yet.", saved: "Saved records", empty: "Nothing saved yet.", delete: "Delete", cancel: "Cancel", loading: "Loading…", failed: "Could not load or save your data. Try again.", titleRequired: "Enter a title and at least one detail.", noSession: "Sign in to use this workspace." };
+    ? { back: "بازگشت", private: "پرونده‌ها فقط برای حساب خودت قابل مشاهده‌اند. آگهی عمومی، پرداخت و انتشار تبلیغ هنوز فعال نیست.", saved: "پرونده‌های ذخیره‌شده", empty: "هنوز موردی ثبت نکرده‌ای.", delete: "حذف", cancel: "انصراف", loading: "در حال بارگذاری…", failed: "ذخیره یا دریافت اطلاعات انجام نشد. دوباره تلاش کن.", titleRequired: "عنوان و دست‌کم یک فیلد را تکمیل کن.", deleteConfirm: "این پرونده برای همیشه حذف شود؟" }
+    : { back: "Back", private: "Records are private to your account. Public listings, payments and ad publishing are not enabled yet.", saved: "Saved records", empty: "Nothing saved yet.", delete: "Delete", cancel: "Cancel", loading: "Loading…", failed: "Could not load or save your data. Try again.", titleRequired: "Enter a title and at least one detail.", deleteConfirm: "Delete this record permanently?" };
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -156,6 +156,7 @@ export default function WorkspaceModule({ domain, onBack, onAskAI }: Props) {
   };
 
   const deleteRecord = async (id: string) => {
+    if (!window.confirm(labels.deleteConfirm)) return;
     const { error: deleteError } = await supabase.from("workspace_records").delete().eq("id", id);
     if (deleteError) setError(labels.failed);
     else {
