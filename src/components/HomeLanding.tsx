@@ -1,8 +1,9 @@
 import { useState } from "react";
 import DiamondMark from "./DiamondMark";
 import { useI18n } from "../i18n/I18nProvider";
+import type { WorkspaceDomain } from "../features/workspace/recordSchema";
 
-export type HomeLaunch = { prompt?: string; mode?: "video" | "voice" };
+export type HomeLaunch = { prompt?: string; mode?: "video" | "voice" | "image" | "workspace"; domain?: WorkspaceDomain };
 type HomeLandingProps = { onLaunch: (launch: HomeLaunch) => void };
 
 const copy = {
@@ -10,7 +11,7 @@ const copy = {
     tagline: "یک پلتفرم هوشمند، برای زندگی و کسب‌وکار شما در سراسر جهان",
     prompt: "چه کاری می‌خواهید انجام دهید؟...",
     enter: "ورود / ثبت‌نام",
-    items: ["خانه", "چت و حافظه", "جست‌وجوی جهانی", "مکالمه صوتی", "بینایی و عکس", "ساخت تصویر", "استودیوی ویدئو", "آموزش", "تجارت و بازارگاه", "کسب‌وکار", "املاک", "تبلیغات"],
+    items: ["خانه", "چت و حافظه", "جست‌وجوی جهانی", "مکالمه صوتی", "بینایی و عکس", "ساخت تصویر", "استودیوی ویدئو", "آموزش", "تجارت جهانی", "بازارگاه", "کسب‌وکار", "املاک", "تبلیغات"],
     cards: [
       ["استودیوی صدا", "مکالمه زنده و پاسخ صوتی\nو تبدیل گفتار به متن", "♫"],
       ["استودیوی ویدئو", "ساخت و ویرایش ویدئو\nبا هوش مصنوعی", "▣"],
@@ -26,7 +27,7 @@ const copy = {
     tagline: "An intelligent platform for your life and business around the world",
     prompt: "What would you like to do?...",
     enter: "Sign in / Sign up",
-    items: ["Home", "Chat & Memory", "Global Search", "Voice & Live Talk", "Vision & Photos", "Image Creation", "Video Studio", "Education", "Trade & Marketplace", "Business", "Real Estate", "Advertising"],
+    items: ["Home", "Chat & Memory", "Global Search", "Voice & Live Talk", "Vision & Photos", "Image Creation", "Video Studio", "Education", "Global Trade", "Marketplace", "Business", "Real Estate", "Advertising"],
     cards: [
       ["Audio Studio", "Live voice chat\nand spoken replies", "♫"],
       ["Video Studio", "Create and edit video\nwith AI", "▣"],
@@ -48,6 +49,7 @@ function LineIcon({ kind }: { kind: string }) {
     image: "M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M8 8h.01",
     education: "M2 9l10-5 10 5-10 5L2 9Z M6 11v5c3 3 9 3 12 0v-5 M22 9v7",
     business: "M3 21V7l9-4 9 4v14 M8 21v-6h8v6 M8 10h.01 M12 10h.01 M16 10h.01",
+    marketplace: "M3 8h18l-2 12H5L3 8Z M8 8V6a4 4 0 0 1 8 0v2 M8 12h.01 M16 12h.01",
     realEstate: "M3 11 12 3l9 8 M5 10v11h14V10 M9 21v-7h6v7",
     advertising: "M3 11v2a2 2 0 0 0 2 2h2l9 5V4l-9 5H5a2 2 0 0 0-2 2Z M7 15l2 6 M18 9a4 4 0 0 1 0 6",
     trade: "M3 7h18l-2 12H5L3 7Z M3 7 2 3H1 M8 10v5 M16 10v5 M8 21a1 1 0 1 0 0 .01 M17 21a1 1 0 1 0 0 .01",
@@ -117,33 +119,35 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
   const direction = isPersian ? "rtl" : "ltr";
   const text = isPersian ? copy.fa : copy.en;
   const switchLanguage = () => { const next = isPersian ? "en" : "fa"; setHomeLanguage(next); setLanguage(next); };
-  const menuKinds = ["home", "assistant", "search", "audio", "vision", "image", "video", "education", "trade", "business", "realEstate", "advertising"];
+  const menuKinds = ["home", "assistant", "search", "audio", "vision", "image", "video", "education", "trade", "marketplace", "business", "realEstate", "advertising"];
   const launches: HomeLaunch[] = isPersian ? [
     {},
     { prompt: "می‌خواهم از چت هوشمند Mass Diamond استفاده کنم. پاسخ‌ها را با توجه به گفت‌وگوهای قبلی و حافظه من تنظیم کن." },
     { prompt: "برای موضوعی که می‌نویسم جست‌وجوی وب انجام بده؛ اطلاعات تازه را از منابع معتبر پیدا کن و لینک منابع را هم نشان بده: " },
     { mode: "voice" },
     { prompt: "عکسی را پیوست می‌کنم؛ آن را دقیق بررسی کن، فقط چیزهایی را که واقعاً در تصویر می‌بینی توضیح بده و اگر مطمئن نیستی بگو." },
-    { prompt: "می‌خواهم یک تصویر با هوش مصنوعی تولید کنم. اگر موتور تولید تصویر در این نسخه فعال نیست، صریح بگو و هیچ تصویر یا نتیجه ساختگی نشان نده." },
+    { mode: "image" },
     { mode: "video" },
-    { prompt: "نقش یک مدرس دقیق را داشته باش. موضوع را مرحله‌به‌مرحله آموزش بده، سطح من را در نظر بگیر، مثال و تمرین بده و برای اطلاعات علمی منابع معتبر بیاور: " },
-    { prompt: "در نقش دستیار تجارت بین‌الملل کمکم کن. بازار و تأمین‌کنندگان را با جست‌وجوی به‌روز بررسی کن، هزینه‌ها و ریسک‌ها را جدا کن و هیچ شرکت یا قیمت تأییدنشده‌ای را قطعی معرفی نکن: " },
-    { prompt: "در نقش مشاور کسب‌وکار عمل کن. بازار هدف، رقبا، مدل درآمد، هزینه‌ها، ریسک‌ها و برنامه اجرایی را با فرضیات شفاف تحلیل کن: " },
-    { prompt: "برای موضوع املاک، بازار و آگهی‌های به‌روز را بررسی کن. موقعیت، قیمت، هزینه‌های جانبی و ریسک حقوقی را از هم جدا کن و اطلاعات تأییدنشده را مشخص کن: " },
-    { prompt: "برای محصول یا کسب‌وکار من یک کمپین تبلیغاتی طراحی کن: مخاطب، پیام، پیشنهاد، کانال، بودجه فرضی، شاخص‌های سنجش و متن آگهی. اجرای واقعی یا انتشار را انجام‌شده فرض نکن: " },
+    { mode: "workspace", domain: "education" },
+    { mode: "workspace", domain: "trade" },
+    { mode: "workspace", domain: "marketplace" },
+    { mode: "workspace", domain: "business" },
+    { mode: "workspace", domain: "real_estate" },
+    { mode: "workspace", domain: "advertising" },
   ] : [
     {},
     { prompt: "I want to use Mass Diamond's AI chat and memory. Use relevant context from this conversation when answering." },
     { prompt: "Search the web for the topic I provide. Prioritize current, reliable sources and include source links: " },
     { mode: "voice" },
     { prompt: "I will attach a photo. Inspect only what is actually visible, describe it carefully, and state uncertainty rather than guessing." },
-    { prompt: "I want to create an image with AI. If direct image generation is not enabled in this version, say so clearly and do not pretend to have generated one." },
+    { mode: "image" },
     { mode: "video" },
-    { prompt: "Act as a careful tutor. Teach the topic step by step for my level, include examples and practice, and cite reliable sources for factual claims: " },
-    { prompt: "Act as an international trade assistant. Research current markets and suppliers, separate costs from risks, cite sources, and never present an unverified supplier or price as confirmed: " },
-    { prompt: "Act as a business advisor. Analyze the target market, competitors, revenue model, costs, risks, and execution steps. Make assumptions explicit: " },
-    { prompt: "Research the real-estate market and current listings for the topic I provide. Separate location, asking price, extra costs, and legal risks; flag unverified information: " },
-    { prompt: "Design an advertising campaign for my product or business: audience, message, offer, channels, assumed budget, KPIs, and ad copy. Do not imply that anything has been published or launched: " },
+    { mode: "workspace", domain: "education" },
+    { mode: "workspace", domain: "trade" },
+    { mode: "workspace", domain: "marketplace" },
+    { mode: "workspace", domain: "business" },
+    { mode: "workspace", domain: "real_estate" },
+    { mode: "workspace", domain: "advertising" },
   ];
 
   return (
