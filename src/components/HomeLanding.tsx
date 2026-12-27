@@ -166,7 +166,7 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
         </div>
         <div className="md-reference-visual-right"><EarthPlanet /></div>
         <div className="md-reference-feature-row">
-          {text.cards.map(([title, description, symbol]) => <button className="md-reference-feature-card" key={title} type="button" onClick={() => onLaunch({})}>
+          {text.cards.map(([title, description, symbol], index) => <button className="md-reference-feature-card" key={title} type="button" onClick={() => onLaunch(index === 0 ? (launches[3] ?? {}) : index === 1 ? (launches[6] ?? {}) : index === 2 ? (launches[8] ?? {}) : (launches[1] ?? {}))}>
             <span className="md-reference-feature-icon"><FeatureArt kind={symbol === "♫" ? "audio" : symbol === "▣" ? "video" : symbol === "◎" ? "trade" : "diamond"} /></span><strong>{title}</strong><small>{description}</small><span className="md-reference-feature-start">{text.start}<b>›</b></span>
           </button>)}
         </div>
