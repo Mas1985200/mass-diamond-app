@@ -292,3 +292,15 @@ body{margin:0!important}
  .md-reference-slogan{bottom:auto}
  .md-reference-status{min-width:220px;height:58px}
 }
+
+/* Align final measured offsets with the reference screenshot. */
+.md-reference-visual-right{top:45.2%}
+.md-reference-feature-row{bottom:7%}
+.md-reference-drawer{height:64vh}
+.md-reference-slogan{bottom:14.3%}
+@media(max-width:1100px){
+ .md-reference-visual-right{top:auto}
+ .md-reference-feature-row{bottom:auto}
+ .md-reference-drawer{height:auto}
+ .md-reference-slogan{bottom:auto}
+}
