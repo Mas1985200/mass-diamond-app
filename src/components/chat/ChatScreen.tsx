@@ -324,7 +324,7 @@ function round4(value: number): number { return Math.round(value * 10_000) / 10_
 function readPosition(timeoutMs: number, maximumAgeMs: number): Promise<LocationFix> { return new Promise((resolve, reject) => { if (typeof navigator === "undefined" || !navigator.geolocation) { reject(new Error("unsupported")); return; } navigator.geolocation.getCurrentPosition((position) => resolve({ lat: round4(position.coords.latitude), lon: round4(position.coords.longitude), at: Date.now() }), (failure) => reject(failure), { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: maximumAgeMs }); }); }
 function buildVoiceContext(messages: readonly { readonly role: string; readonly content: string }[], draft: string): string { const recent: string[] = []; for (let index = messages.length - 1; index >= 0; index -= 1) { const message = messages[index]; if (!message || message.role !== "user") continue; const text = message.content.replace(/\s+/g, " ").trim(); if (text) recent.unshift(text.slice(-VOICE_CONTEXT_MESSAGE_CHARS)); if (recent.length >= VOICE_CONTEXT_MESSAGES) break; } const current = draft.replace(/\s+/g, " ").trim(); return [...recent, ...(current ? [current] : [])].join(" "); }
 
-export default function ChatScreen({ initialPrompt = "" }: { readonly initialPrompt?: string }) {
+export default function ChatScreen({ initialPrompt = "", initialVoice = false }: { readonly initialPrompt?: string; readonly initialVoice?: boolean }) {
   const { language, direction, setLanguage } = useI18n();
   const lang = language === "fa" ? "fa" : language === "zh" ? "zh" : language === "hi" ? "hi" : "en";
   const voiceLanguage = language;
@@ -349,6 +349,7 @@ export default function ChatScreen({ initialPrompt = "" }: { readonly initialPro
   });
   const [pendingVoiceText, setPendingVoiceText] = useState("");
   const voiceChatEnabledRef = useRef(false);
+  const initialVoiceStartedRef = useRef(false);
   const voiceChatAwaitingReplyRef = useRef(false);
   const voiceChatFallbackRef = useRef(false);
   const voiceSpeechQueueRef = useRef<string[]>([]);
@@ -669,6 +670,12 @@ export default function ChatScreen({ initialPrompt = "" }: { readonly initialPro
     }
     startVoiceChat();
   };
+
+  useEffect(() => {
+    if (!initialVoice || initialVoiceStartedRef.current) return;
+    initialVoiceStartedRef.current = true;
+    toggleVoiceChat();
+  }, [initialVoice, deepgramConsentAccepted]);
 
   const acceptVoiceConsent = (): void => {
     try { window.localStorage.setItem("md.deepgram-voice-consent", "accepted"); } catch { /* Consent remains active for this page session. */ }
