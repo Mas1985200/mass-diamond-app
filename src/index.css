@@ -231,3 +231,39 @@ body{margin:0!important}
  .md-reference-diamond svg{width:76%;height:auto;margin-top:0}
  .md-reference-diamond:after{top:72%}
 }
+
+/* Final visual alignment to the supplied reference image. */
+.md-reference-header-left{gap:30px}
+.md-reference-tool-button{width:70px;min-width:70px;height:58px}
+.md-reference-language{width:140px;min-width:140px}
+.md-reference-brand{}
+.md-brand{gap:16px}
+.md-brand img{width:70px!important;height:70px!important}
+.md-brand-name{font-size:40px}
+.md-reference-diamond svg{margin-top:27px}
+.md-reference-diamond:after{top:80%}
+.md-reference-eyebrow{width:506px;max-width:none;margin-left:160px}
+.md-reference-center h1,.md-reference-subtitle{margin-left:160px}
+.md-reference-prompt{direction:ltr}
+.md-reference-prompt-text{flex:1;min-width:0;text-align:right}
+.md-reference-prompt-symbol{order:0}
+.md-reference-prompt-submit{order:2}
+.md-reference-visual-right{right:-4.8%;top:36%;width:42%}
+.md-reference-earth{width:min(100%,620px)}
+.md-reference-feature-icon{width:100%;height:136px}
+.md-reference-feature-icon svg{max-width:230px;max-height:116px}
+@media(max-width:1100px){
+ .md-reference-header-left{gap:6px}
+ .md-reference-tool-button{width:42px;min-width:40px;height:42px}
+ .md-reference-language{width:74px;min-width:74px}
+ .md-brand{gap:6px}
+ .md-brand img{width:38px!important;height:38px!important}
+ .md-brand-name{font-size:19px}
+ .md-reference-diamond svg{margin-top:0}
+ .md-reference-diamond:after{top:72%}
+ .md-reference-eyebrow{width:auto;max-width:100%;margin-left:0}
+ .md-reference-center h1,.md-reference-subtitle{margin-left:0}
+ .md-reference-visual-right{right:auto;top:auto;width:min(72vw,330px)}
+ .md-reference-earth{width:100%}
+ .md-reference-feature-icon{height:72px}
+}
