@@ -304,3 +304,29 @@ body{margin:0!important}
  .md-reference-drawer{height:auto}
  .md-reference-slogan{bottom:auto}
 }
+
+/* The hero prompt is a real text entry, not a decorative button. */
+.md-reference-prompt input.md-reference-prompt-text {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #effff5;
+  font: inherit;
+  cursor: text;
+}
+.md-reference-prompt input.md-reference-prompt-text::placeholder {
+  color: rgba(226,250,234,.62);
+  opacity: 1;
+}
+.md-reference-prompt:focus-within {
+  border-color: rgba(110,255,167,.82);
+  box-shadow: 0 0 36px rgba(57,255,136,.18), inset 0 0 26px rgba(57,255,136,.06);
+}
+.md-reference-prompt .md-reference-prompt-submit {
+  border: 0;
+  cursor: pointer;
+}
