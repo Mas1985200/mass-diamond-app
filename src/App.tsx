@@ -6,6 +6,7 @@ import { I18nProvider } from "./i18n/I18nProvider";
 import Auth from "./components/auth/Auth";
 import ChatScreen from "./components/chat/ChatScreen";
 import HomeLanding, { type HomeLaunch } from "./components/HomeLanding";
+import WorkspaceModule from "./features/workspace/WorkspaceModule";
 
 const SESSION_WAIT_MS = 6000;
 
@@ -26,7 +27,7 @@ function AppGate() {
 
   const handleLaunch = (next: HomeLaunch) => {
     setLaunch(next);
-    const path = next.mode === "video" ? "/video" : "/";
+    const path = next.mode === "video" ? "/video" : next.mode === "image" ? "/image" : "/";
     if (window.location.pathname !== path) {
       window.history.replaceState(window.history.state, "", path);
     }
@@ -89,6 +90,10 @@ function AppGate() {
 
   if (!session) {
     return <Auth supabase={supabase} />;
+  }
+
+  if (launch.mode === "workspace" && launch.domain) {
+    return <WorkspaceModule domain={launch.domain} onBack={() => setLaunch({})} onAskAI={(prompt) => setLaunch({ prompt })} />;
   }
 
   return <ChatScreen initialPrompt={launch.prompt ?? ""} initialVoice={launch.mode === "voice"} />;
