@@ -94,7 +94,7 @@ function AppGate() {
   }
 
   if (launch.mode === "image") {
-    return <ImageStudio onBack={() => setLaunch({})} />;
+    return <ImageStudio onBack={() => { setLaunch({}); window.history.replaceState(window.history.state, "", "/"); }} />;
   }
 
   if (launch.mode === "workspace" && launch.domain) {
