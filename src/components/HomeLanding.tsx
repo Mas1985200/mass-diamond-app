@@ -6,40 +6,55 @@ type HomeLandingProps = { onEnter: () => void };
 
 const copy = {
   fa: {
-    eyebrow: "یک جهان هوشمند، بی‌مرز و یکپارچه",
-    headline: "MASS DIAMOND",
-    subtitle: "یک اپلیکیشن. تمام نیازها. در هر جای جهان.",
-    prompt: "هر چیزی که نیاز داری، از اینجا شروع کن...",
-    enter: "ورود به دنیای Mass Diamond",
-    menu: "منوی اصلی",
-    close: "بستن منو",
-    items: ["خانه", "گفتگو و حافظه", "جست‌وجوی جهانی", "صدا و مکالمه زنده", "بینایی و تصویر", "ساخت تصویر", "استودیوی ویدئو", "آموزش", "تجارت و بازار", "کسب‌وکار", "املاک", "تبلیغات"],
+    tagline: "یک پلتفرم هوشمند، برای زندگی و کسب‌وکار شما در سراسر جهان",
+    prompt: "چه کاری می‌خواهید انجام دهید؟...",
+    enter: "ورود / ثبت‌نام",
+    items: ["خانه", "تجارت جهانی", "استودیوی ویدئو", "استودیوی صدا", "دستیار هوشمند", "پروژه‌های من", "تنظیمات", "پشتیبانی"],
     cards: [
-      ["استودیوی صدا", "ساخت، شنیدن و گفتگوی صوتی", "♫"],
-      ["استودیوی ویدئو", "خلق ویدئو و روایت تصویری", "▶"],
-      ["تجارت جهانی", "بازار و فرصت‌های فرامرزی", "⇄"],
-      ["دستیار هوشمند", "مرکز گفتگو، جست‌وجو و حافظه", "✧"],
+      ["استودیوی صدا", "تبدیل صدا به آهنگ\nو ساخت موسیقی حرفه‌ای", "♫"],
+      ["استودیوی ویدئو", "ساخت و ویرایش ویدئو\nبا هوش مصنوعی", "▣"],
+      ["تجارت جهانی", "یافتن بهترین تأمین‌کننده\nدر بازارهای چین", "◎"],
+      ["دستیار هوشمند", "همراه هوشمند شما\nدر همه کارها", "◇"],
     ],
-    language: "EN",
+    start: "شروع کنید",
+    status: "آنلاین و آماده خدمت‌رسانی",
+    slogan: "آینده را هوشمندانه\nبسازید...",
+    language: "FA",
   },
   en: {
-    eyebrow: "One intelligent universe, without boundaries",
-    headline: "MASS DIAMOND",
-    subtitle: "One app. Every need. Anywhere in the world.",
-    prompt: "Whatever you need, start here...",
-    enter: "Enter Mass Diamond",
-    menu: "Main menu",
-    close: "Close menu",
-    items: ["Home", "Chat & Memory", "Global Search", "Voice & Live Talk", "Vision & Images", "Image Creation", "Video Studio", "Education", "Trade & Marketplace", "Business", "Real Estate", "Advertising"],
+    tagline: "An intelligent platform for your life and business around the world",
+    prompt: "What would you like to do?...",
+    enter: "Sign in / Sign up",
+    items: ["Home", "Global Trade", "Video Studio", "Audio Studio", "AI Assistant", "My Projects", "Settings", "Support"],
     cards: [
-      ["Audio Studio", "Create, listen and talk", "♫"],
-      ["Video Studio", "Create video and visual stories", "▶"],
-      ["Global Trade", "Markets and opportunities worldwide", "⇄"],
-      ["AI Assistant", "The center for chat, search and memory", "✧"],
+      ["Audio Studio", "Turn sound into music\nand create professional tracks", "♫"],
+      ["Video Studio", "Create and edit video\nwith AI", "▣"],
+      ["Global Trade", "Find the best suppliers\nin global markets", "◎"],
+      ["AI Assistant", "Your intelligent companion\nfor everything", "◇"],
     ],
-    language: "فا",
+    start: "Get started",
+    status: "Online and ready to help",
+    slogan: "Build the future\nintelligently...",
+    language: "EN",
   },
 } as const;
+
+function LineIcon({ kind }: { kind: string }) {
+  const paths: Record<string, string> = {
+    home: "M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z M9 21v-7h6v7",
+    trade: "M3 7h18l-2 12H5L3 7Z M3 7 2 3H1 M8 10v5 M16 10v5 M8 21a1 1 0 1 0 0 .01 M17 21a1 1 0 1 0 0 .01",
+    video: "M4 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M18 10l4-3v10l-4-3 M9 9l5 3-5 3z",
+    audio: "M3 10v4 M7 6v12 M11 3v18 M15 7v10 M19 10v4 M23 11v2",
+    assistant: "M12 3v3 M8 3h8 M5 10a7 7 0 0 1 14 0v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z M9 11h.01 M15 11h.01 M9 15h6 M8 21h8",
+    folder: "M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+    settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.1h-2.6v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.3v-2.6h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.1h2.6v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v2.6h-.1a1.7 1.7 0 0 0-1.5 1Z",
+    support: "M4 13v-2a8 8 0 0 1 16 0v2 M4 13h3v6H6a2 2 0 0 1-2-2z M20 13h-3v6h1a2 2 0 0 0 2-2z M17 21h-5",
+    bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4",
+    user: "M20 21a8 8 0 0 0-16 0 M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+    globe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M3 12h18 M12 3a14 14 0 0 1 0 18 M12 3a14 14 0 0 0 0 18",
+  };
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[kind] ?? paths.assistant} /></svg>;
+}
 
 function EmeraldDiamond() {
   return (
@@ -47,134 +62,85 @@ function EmeraldDiamond() {
       <div className="md-reference-diamond-halo" />
       <div className="md-reference-orbit md-reference-orbit-a" />
       <div className="md-reference-orbit md-reference-orbit-b" />
-      <div className="md-reference-orbit md-reference-orbit-c" />
-      <svg viewBox="0 0 300 340" role="presentation">
+      <svg viewBox="0 0 420 310" role="presentation">
         <defs>
-          <linearGradient id="md-diamond-front" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#e4fff0" />
-            <stop offset=".22" stopColor="#8bffc0" />
-            <stop offset=".58" stopColor="#20c978" />
-            <stop offset="1" stopColor="#06452d" />
+          <linearGradient id="md-diamond-main" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#f4fff9" /><stop offset=".25" stopColor="#8affd0" />
+            <stop offset=".58" stopColor="#16e8b0" /><stop offset="1" stopColor="#00644c" />
           </linearGradient>
-          <linearGradient id="md-diamond-side" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#aaffce" />
-            <stop offset="1" stopColor="#075b38" />
-          </linearGradient>
-          <filter id="md-diamond-light">
-            <feGaussianBlur stdDeviation="13" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
+          <filter id="md-diamond-glow"><feGaussianBlur stdDeviation="9" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
         </defs>
-        <path d="M150 12 278 108 229 277 150 328 71 277 22 108Z" fill="#39ff88" opacity=".16" filter="url(#md-diamond-light)" />
-        <g filter="url(#md-diamond-light)">
-          <path d="M150 12 278 108 229 277 150 328 71 277 22 108Z" fill="url(#md-diamond-front)" stroke="#d4ffe5" strokeOpacity=".82" strokeWidth="2" />
-          <path d="M150 12 150 328 71 277 22 108Z" fill="#087747" opacity=".72" />
-          <path d="M150 12 229 277 278 108Z" fill="#d5ffe6" opacity=".28" />
-          <path d="M22 108 278 108 150 12Z" fill="#f0fff6" opacity=".42" />
-          <path d="M22 108 150 173 71 277Z" fill="#063e29" opacity=".34" />
-          <path d="M278 108 150 173 229 277Z" fill="#eafff2" opacity=".2" />
-          <path d="M71 277 150 173 229 277 150 328Z" fill="#032e1e" opacity=".38" />
-          <path d="M150 12 150 173 22 108M150 173 278 108M150 173 150 328" fill="none" stroke="#edfff4" strokeOpacity=".66" strokeWidth="1.5" />
+        <g filter="url(#md-diamond-glow)">
+          <path d="M22 92 84 20 335 20 398 92 210 296Z" fill="url(#md-diamond-main)" stroke="#d8fff4" strokeWidth="3" />
+          <path d="M22 92 84 20 125 92Z" fill="#cffff4" opacity=".8" />
+          <path d="M84 20 210 92 125 92Z" fill="#6fffd4" opacity=".78" />
+          <path d="M84 20 210 20 210 92Z" fill="#f3fffb" opacity=".72" />
+          <path d="M210 20 335 20 294 92 210 92Z" fill="#16bd9d" opacity=".75" />
+          <path d="M335 20 398 92 294 92Z" fill="#d5fff3" opacity=".75" />
+          <path d="M22 92 125 92 210 296Z" fill="#008b70" opacity=".86" />
+          <path d="M125 92 210 92 210 296Z" fill="#d5fff4" opacity=".42" />
+          <path d="M210 92 294 92 210 296Z" fill="#003e38" opacity=".72" />
+          <path d="M294 92 398 92 210 296Z" fill="#45ffcb" opacity=".62" />
+          <path d="M22 92 398 92 M84 20 125 92 210 92 294 92 335 20 M125 92 210 20 294 92 M210 20 210 296" fill="none" stroke="#effffb" strokeOpacity=".78" strokeWidth="2" />
         </g>
       </svg>
-      <i className="md-reference-spark md-reference-spark-one" />
-      <i className="md-reference-spark md-reference-spark-two" />
-      <i className="md-reference-spark md-reference-spark-three" />
+      <i className="md-reference-spark md-reference-spark-one" /><i className="md-reference-spark md-reference-spark-two" />
     </div>
   );
 }
 
 function EarthPlanet() {
-  return (
-    <div className="md-reference-earth" aria-hidden="true">
-      <div className="md-reference-earth-atmosphere" />
-      <div className="md-reference-earth-surface" />
-      <div className="md-reference-earth-shine" />
-    </div>
-  );
+  return <div className="md-reference-earth" aria-hidden="true"><div className="md-reference-earth-surface" /><div className="md-reference-earth-lights" /><div className="md-reference-earth-shine" /></div>;
 }
 
 export default function HomeLanding({ onEnter }: HomeLandingProps) {
   const { language, direction, setLanguage } = useI18n();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(true);
   const isPersian = language === "fa";
   const text = isPersian ? copy.fa : copy.en;
-
   const switchLanguage = () => setLanguage(isPersian ? "en" : "fa");
+  const menuKinds = ["home", "trade", "video", "audio", "assistant", "folder", "settings", "support"];
 
   return (
     <main className="md-home md-reference-home" dir={direction}>
       <div className="md-home-stars" aria-hidden="true" />
-      <div className="md-reference-nebula md-reference-nebula-left" aria-hidden="true" />
-      <div className="md-reference-nebula md-reference-nebula-right" aria-hidden="true" />
-
       <header className="md-reference-header">
-        <a className="md-brand" href="#top" aria-label="Mass Diamond home">
-          <DiamondMark size={30} title="Mass Diamond" />
-          <span className="md-brand-name">MASS <b>DIAMOND</b></span>
-        </a>
-        <div className="md-reference-header-actions">
-          <button className="md-language" type="button" onClick={switchLanguage} aria-label="Switch language">{text.language}</button>
-          <button className="md-reference-menu-trigger" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? text.close : text.menu} aria-expanded={menuOpen}>
-            <span /><span /><span />
-          </button>
+        <div className="md-reference-header-left">
+          <button className="md-reference-tool-button md-reference-bell" type="button" aria-label="Notifications"><LineIcon kind="bell" /><i /></button>
+          <button className="md-reference-tool-button md-reference-language" type="button" onClick={switchLanguage}><LineIcon kind="globe" /><span>{text.language}</span><b>⌄</b></button>
+          <button className="md-reference-tool-button" type="button" aria-label="Profile" onClick={onEnter}><LineIcon kind="user" /></button>
         </div>
+        <a className="md-brand" href="#top" aria-label="Mass Diamond home"><DiamondMark size={54} title="Mass Diamond" /><span className="md-brand-name">Mass <b>Diamond</b></span></a>
+        <button className="md-reference-menu-trigger" type="button" onClick={() => setMenuOpen(open => !open)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}><span /><span /><span /></button>
       </header>
 
-      {menuOpen && (
-        <>
-          <button className="md-reference-menu-backdrop" type="button" aria-label={text.close} onClick={() => setMenuOpen(false)} />
-          <aside className="md-reference-drawer" aria-label={text.menu}>
-            <div className="md-reference-drawer-heading">
-              <span>{text.menu}</span>
-              <button type="button" onClick={() => setMenuOpen(false)} aria-label={text.close}>×</button>
-            </div>
-            <nav>
-              {text.items.map((item, index) => (
-                <button key={item} type="button" className={index === 0 ? "active" : ""} onClick={() => { setMenuOpen(false); if (index !== 0) onEnter(); }}>
-                  <span className="md-reference-nav-icon">{["⌂", "✧", "⌕", "♫", "◈", "✦", "▷", "⌘", "⇄", "▦", "⌖", "◎"][index]}</span>
-                  <span>{item}</span>
-                  <span className="md-reference-nav-arrow">‹</span>
-                </button>
-              ))}
-            </nav>
-            <button className="md-reference-drawer-enter" type="button" onClick={onEnter}>{text.enter}<span>↗</span></button>
-          </aside>
-        </>
-      )}
+      {menuOpen && <aside className="md-reference-drawer" aria-label="Main menu">
+        <button className="md-reference-drawer-close" type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu">×</button>
+        <nav>{text.items.map((item, index) => <button key={item} type="button" className={index === 0 ? "active" : ""} onClick={() => { setMenuOpen(false); if (index !== 0) onEnter(); }}>
+          <span className="md-reference-nav-label">{item}</span><span className="md-reference-nav-icon"><LineIcon kind={menuKinds[index]} /></span>
+        </button>)}</nav>
+        <button className="md-reference-drawer-enter" type="button" onClick={onEnter}><span>{text.enter}</span><LineIcon kind="user" /></button>
+      </aside>}
 
       <section id="top" className="md-reference-stage">
         <div className="md-reference-visual-left"><EmeraldDiamond /></div>
-        <div className="md-reference-center" dir={direction}>
-          <div className="md-reference-eyebrow"><span />{text.eyebrow}<span /></div>
-          <div className="md-reference-title-mark"><DiamondMark size={43} title="Mass Diamond" /></div>
-          <h1>{text.headline}</h1>
-          <p className="md-reference-subtitle">{text.subtitle}</p>
-          <button className="md-reference-prompt" type="button" onClick={onEnter}>
-            <span className="md-reference-prompt-symbol">✧</span>
-            <span>{text.prompt}</span>
-            <span className="md-reference-prompt-submit">↗</span>
+        <div className="md-reference-center" dir="ltr">
+          <div className="md-reference-eyebrow"><span className="md-reference-live-dot" />One app. Every need. Anywhere in the world.</div>
+          <h1><span>Hello, I’m</span><strong>Mass Diamond</strong></h1>
+          <p className="md-reference-subtitle" dir={direction}>{text.tagline}</p>
+          <button className="md-reference-prompt" type="button" onClick={onEnter} dir={direction}>
+            <span className="md-reference-prompt-symbol">✧</span><span>{text.prompt}</span><span className="md-reference-prompt-submit">➜</span>
           </button>
-          <button className="md-reference-enter" type="button" onClick={onEnter}>{text.enter}<span>↗</span></button>
         </div>
         <div className="md-reference-visual-right"><EarthPlanet /></div>
-
         <div className="md-reference-feature-row">
-          {text.cards.map(([title, description, symbol], index) => (
-            <button className="md-reference-feature-card" key={title} type="button" onClick={onEnter}>
-              <span className="md-reference-feature-icon">{symbol}</span>
-              <span className="md-reference-feature-copy"><strong>{title}</strong><small>{description}</small></span>
-              <span className="md-reference-feature-number">0{index + 1}</span>
-            </button>
-          ))}
+          {text.cards.map(([title, description, symbol]) => <button className="md-reference-feature-card" key={title} type="button" onClick={onEnter}>
+            <span className="md-reference-feature-icon">{symbol}</span><strong>{title}</strong><small>{description}</small><span className="md-reference-feature-start">{text.start}<b>›</b></span>
+          </button>)}
         </div>
+        <div className="md-reference-slogan" dir={direction}>{text.slogan}</div>
+        <div className="md-reference-status" dir={direction}><span>{text.status}</span><i>▥</i></div>
       </section>
-
-      <footer className="md-reference-footer">
-        <span>© MASS DIAMOND</span>
-        <span>{text.subtitle}</span>
-        <span>INTELLIGENCE · CONNECTED</span>
-      </footer>
     </main>
   );
 }
