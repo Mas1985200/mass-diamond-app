@@ -43,3 +43,8 @@ test("AI handoff includes the selected record but never invents missing fields",
   assert.match(prompt, /نامشخص/);
   assert.doesNotMatch(prompt, /قیمت تأییدشده/);
 });
+
+test("record input rejects malformed payload objects instead of throwing", () => {
+  assert.equal(createWorkspaceRecordInput("business", "Plan", null as unknown as Record<string, unknown>), null);
+  assert.equal(createWorkspaceRecordInput("business", "Plan", [] as unknown as Record<string, unknown>), null);
+});
