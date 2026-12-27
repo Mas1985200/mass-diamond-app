@@ -2,16 +2,17 @@ import { useState } from "react";
 import DiamondMark from "./DiamondMark";
 import { useI18n } from "../i18n/I18nProvider";
 
-type HomeLandingProps = { onEnter: () => void };
+export type HomeLaunch = { prompt?: string; mode?: "video" };
+type HomeLandingProps = { onLaunch: (launch: HomeLaunch) => void };
 
 const copy = {
   fa: {
     tagline: "یک پلتفرم هوشمند، برای زندگی و کسب‌وکار شما در سراسر جهان",
     prompt: "چه کاری می‌خواهید انجام دهید؟...",
     enter: "ورود / ثبت‌نام",
-    items: ["خانه", "تجارت جهانی", "استودیوی ویدئو", "استودیوی صدا", "دستیار هوشمند", "پروژه‌های من", "تنظیمات", "پشتیبانی"],
+    items: ["خانه", "چت و حافظه", "جست‌وجوی جهانی", "مکالمه صوتی", "بینایی و عکس", "ساخت تصویر", "استودیوی ویدئو", "آموزش", "تجارت و بازارگاه", "کسب‌وکار", "املاک", "تبلیغات"],
     cards: [
-      ["استودیوی صدا", "تبدیل صدا به آهنگ\nو ساخت موسیقی حرفه‌ای", "♫"],
+      ["استودیوی صدا", "مکالمه زنده و پاسخ صوتی\nو تبدیل گفتار به متن", "♫"],
       ["استودیوی ویدئو", "ساخت و ویرایش ویدئو\nبا هوش مصنوعی", "▣"],
       ["تجارت جهانی", "یافتن بهترین تأمین‌کننده\nدر بازارهای چین", "◎"],
       ["دستیار هوشمند", "همراه هوشمند شما\nدر همه کارها", "◇"],
@@ -25,9 +26,9 @@ const copy = {
     tagline: "An intelligent platform for your life and business around the world",
     prompt: "What would you like to do?...",
     enter: "Sign in / Sign up",
-    items: ["Home", "Global Trade", "Video Studio", "Audio Studio", "AI Assistant", "My Projects", "Settings", "Support"],
+    items: ["Home", "Chat & Memory", "Global Search", "Voice & Live Talk", "Vision & Photos", "Image Creation", "Video Studio", "Education", "Trade & Marketplace", "Business", "Real Estate", "Advertising"],
     cards: [
-      ["Audio Studio", "Turn sound into music\nand create professional tracks", "♫"],
+      ["Audio Studio", "Live voice chat\nand spoken replies", "♫"],
       ["Video Studio", "Create and edit video\nwith AI", "▣"],
       ["Global Trade", "Find the best suppliers\nin global markets", "◎"],
       ["AI Assistant", "Your intelligent companion\nfor everything", "◇"],
@@ -42,6 +43,13 @@ const copy = {
 function LineIcon({ kind }: { kind: string }) {
   const paths: Record<string, string> = {
     home: "M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z M9 21v-7h6v7",
+    search: "M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z M17 17l4 4",
+    vision: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+    image: "M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M8 8h.01",
+    education: "M2 9l10-5 10 5-10 5L2 9Z M6 11v5c3 3 9 3 12 0v-5 M22 9v7",
+    business: "M3 21V7l9-4 9 4v14 M8 21v-6h8v6 M8 10h.01 M12 10h.01 M16 10h.01",
+    realEstate: "M3 11 12 3l9 8 M5 10v11h14V10 M9 21v-7h6v7",
+    advertising: "M3 11v2a2 2 0 0 0 2 2h2l9 5V4l-9 5H5a2 2 0 0 0-2 2Z M7 15l2 6 M18 9a4 4 0 0 1 0 6",
     trade: "M3 7h18l-2 12H5L3 7Z M3 7 2 3H1 M8 10v5 M16 10v5 M8 21a1 1 0 1 0 0 .01 M17 21a1 1 0 1 0 0 .01",
     video: "M4 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M18 10l4-3v10l-4-3 M9 9l5 3-5 3z",
     audio: "M3 10v4 M7 6v12 M11 3v18 M15 7v10 M19 10v4 M23 11v2",
@@ -100,15 +108,30 @@ function EarthPlanet() {
   return <div className="md-reference-earth" aria-hidden="true"><div className="md-reference-earth-surface" /><div className="md-reference-earth-lights" /><div className="md-reference-earth-shine" /></div>;
 }
 
-export default function HomeLanding({ onEnter }: HomeLandingProps) {
+export default function HomeLanding({ onLaunch }: HomeLandingProps) {
   const { setLanguage } = useI18n();
   const [homeLanguage, setHomeLanguage] = useState<"fa" | "en">("fa");
   const [menuOpen, setMenuOpen] = useState(true);
+  const [prompt, setPrompt] = useState("");
   const isPersian = homeLanguage === "fa";
   const direction = isPersian ? "rtl" : "ltr";
   const text = isPersian ? copy.fa : copy.en;
   const switchLanguage = () => { const next = isPersian ? "en" : "fa"; setHomeLanguage(next); setLanguage(next); };
-  const menuKinds = ["home", "trade", "video", "audio", "assistant", "folder", "settings", "support"];
+  const menuKinds = ["home", "assistant", "search", "audio", "vision", "image", "video", "education", "trade", "business", "realEstate", "advertising"];
+  const launches: HomeLaunch[] = [
+    {},
+    { prompt: "می‌خواهم از چت هوشمند Mass Diamond استفاده کنم. پاسخ‌ها را با توجه به گفت‌وگوهای قبلی و حافظه من تنظیم کن." },
+    { prompt: "برای موضوعی که می‌نویسم جست‌وجوی وب انجام بده؛ اطلاعات تازه را از منابع معتبر پیدا کن و لینک منابع را هم نشان بده: " },
+    { prompt: "می‌خواهم از مکالمه زنده صوتی استفاده کنم. پاسخ‌ها را کوتاه و طبیعی بده و اگر لازم است راهنمای فعال‌کردن میکروفون را بگو." },
+    { prompt: "عکسی را پیوست می‌کنم؛ آن را دقیق بررسی کن، فقط چیزهایی را که واقعاً در تصویر می‌بینی توضیح بده و اگر مطمئن نیستی بگو." },
+    { prompt: "می‌خواهم یک تصویر با هوش مصنوعی تولید کنم. اگر موتور تولید تصویر در این نسخه فعال نیست، صریح بگو و هیچ تصویر یا نتیجه ساختگی نشان نده." },
+    { mode: "video" },
+    { prompt: "نقش یک مدرس دقیق را داشته باش. موضوع را مرحله‌به‌مرحله آموزش بده، سطح من را در نظر بگیر، مثال و تمرین بده و برای اطلاعات علمی منابع معتبر بیاور: " },
+    { prompt: "در نقش دستیار تجارت بین‌الملل کمکم کن. بازار و تأمین‌کنندگان را با جست‌وجوی به‌روز بررسی کن، هزینه‌ها و ریسک‌ها را جدا کن و هیچ شرکت یا قیمت تأییدنشده‌ای را قطعی معرفی نکن: " },
+    { prompt: "در نقش مشاور کسب‌وکار عمل کن. بازار هدف، رقبا، مدل درآمد، هزینه‌ها، ریسک‌ها و برنامه اجرایی را با فرضیات شفاف تحلیل کن: " },
+    { prompt: "برای موضوع املاک، بازار و آگهی‌های به‌روز را بررسی کن. موقعیت، قیمت، هزینه‌های جانبی و ریسک حقوقی را از هم جدا کن و اطلاعات تأییدنشده را مشخص کن: " },
+    { prompt: "برای محصول یا کسب‌وکار من یک کمپین تبلیغاتی طراحی کن: مخاطب، پیام، پیشنهاد، کانال، بودجه فرضی، شاخص‌های سنجش و متن آگهی. اجرای واقعی یا انتشار را انجام‌شده فرض نکن: " },
+  ];
 
   return (
     <main className="md-home md-reference-home" dir={isPersian ? "rtl" : "ltr"}>
@@ -117,7 +140,7 @@ export default function HomeLanding({ onEnter }: HomeLandingProps) {
         <div className="md-reference-header-left">
           <button className="md-reference-tool-button md-reference-bell" type="button" aria-label="Notifications"><LineIcon kind="bell" /><i /></button>
           <button className="md-reference-tool-button md-reference-language" type="button" onClick={switchLanguage}><LineIcon kind="globe" /><span>{text.language}</span><b>⌄</b></button>
-          <button className="md-reference-tool-button" type="button" aria-label="Profile" onClick={onEnter}><LineIcon kind="user" /></button>
+          <button className="md-reference-tool-button" type="button" aria-label="Profile" onClick={() => onLaunch({})}><LineIcon kind="user" /></button>
         </div>
         <a className="md-brand" href="#top" aria-label="Mass Diamond home"><DiamondMark size={54} title="Mass Diamond" /><span className="md-brand-name">Mass <b>Diamond</b></span></a>
         <button className="md-reference-menu-trigger" type="button" onClick={() => setMenuOpen(open => !open)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}><span /><span /><span /></button>
@@ -125,10 +148,10 @@ export default function HomeLanding({ onEnter }: HomeLandingProps) {
 
       {menuOpen && <aside className="md-reference-drawer" aria-label="Main menu">
         <button className="md-reference-drawer-close" type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu">×</button>
-        <nav>{text.items.map((item, index) => <button key={item} type="button" className={index === 0 ? "active" : ""} onClick={() => { setMenuOpen(false); if (index !== 0) onEnter(); }}>
+        <nav>{text.items.map((item, index) => <button key={item} type="button" className={index === 0 ? "active" : ""} onClick={() => { setMenuOpen(false); if (index !== 0) onLaunch(launches[index] ?? {}); }}>
           <span className="md-reference-nav-label">{item}</span><span className="md-reference-nav-icon"><LineIcon kind={menuKinds[index]} /></span>
         </button>)}</nav>
-        <button className="md-reference-drawer-enter" type="button" onClick={onEnter}><span>{text.enter}</span><LineIcon kind="user" /></button>
+        <button className="md-reference-drawer-enter" type="button" onClick={() => onLaunch({})}><span>{text.enter}</span><LineIcon kind="user" /></button>
       </aside>}
 
       <section id="top" className="md-reference-stage">
@@ -137,13 +160,13 @@ export default function HomeLanding({ onEnter }: HomeLandingProps) {
           <div className="md-reference-eyebrow"><span className="md-reference-live-dot" />One app. Every need. Anywhere in the world.</div>
           <h1><span>Hello, I’m</span><strong>Mass Diamond</strong></h1>
           <p className="md-reference-subtitle" dir={direction}>{text.tagline}</p>
-          <button className="md-reference-prompt" type="button" onClick={onEnter} dir="ltr">
-            <span className="md-reference-prompt-symbol">✧</span><span className="md-reference-prompt-text" dir={direction}>{text.prompt}</span><span className="md-reference-prompt-submit">➜</span>
-          </button>
+          <form className="md-reference-prompt" onSubmit={(event) => { event.preventDefault(); onLaunch({ prompt: prompt.trim() }); }} dir="ltr"> onLaunch({})} dir="ltr">
+            <span className="md-reference-prompt-symbol" aria-hidden="true">✧</span><input className="md-reference-prompt-text" dir={direction} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={text.prompt} aria-label={text.prompt} /><button className="md-reference-prompt-submit" type="submit" aria-label={isPersian ? "ارسال" : "Send"}>➜</button>
+          </form>
         </div>
         <div className="md-reference-visual-right"><EarthPlanet /></div>
         <div className="md-reference-feature-row">
-          {text.cards.map(([title, description, symbol]) => <button className="md-reference-feature-card" key={title} type="button" onClick={onEnter}>
+          {text.cards.map(([title, description, symbol]) => <button className="md-reference-feature-card" key={title} type="button" onClick={() => onLaunch({})}>
             <span className="md-reference-feature-icon"><FeatureArt kind={symbol === "♫" ? "audio" : symbol === "▣" ? "video" : symbol === "◎" ? "trade" : "diamond"} /></span><strong>{title}</strong><small>{description}</small><span className="md-reference-feature-start">{text.start}<b>›</b></span>
           </button>)}
         </div>
