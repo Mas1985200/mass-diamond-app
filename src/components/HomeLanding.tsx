@@ -93,7 +93,8 @@ function FeatureArt({ kind }: { kind: string }) {
   if (kind === "audio") return <svg viewBox="0 0 220 120" aria-hidden="true"><path d="M12 61h14l10-25 12 55 14-74 13 83 14-63 12 41 12-29 12 12h16" /><path d="M161 22v66a15 15 0 1 1-10-14V31l42-10v52a15 15 0 1 1-10-14V12z" /></svg>;
   if (kind === "video") return <svg viewBox="0 0 220 120" aria-hidden="true"><path d="M28 34h164v72H28z M28 34l18-23h164l-18 23z M61 11l-18 23 M108 11 90 34 M155 11l-18 23 M83 57l50 26-50 26z" /></svg>;
   if (kind === "trade") return <svg viewBox="0 0 220 120" aria-hidden="true"><circle cx="100" cy="60" r="48" /><path d="M52 60h96 M100 12c-19 20-19 76 0 96 M100 12c19 20 19 76 0 96 M151 45c0-13 10-23 23-23s23 10 23 23c0 19-23 42-23 42s-23-23-23-42z M174 45h.1" /></svg>;
-  return <svg viewBox="0 0 220 120" aria-hidden="true"><path d="M110 8 190 44 162 95 110 113 58 95 30 44z M110 8 110 113 M30 44h160 M58 95l52-51 52 51 M30 44l80 69 80-69" /></svg>;\n}
+  return <svg viewBox="0 0 220 120" aria-hidden="true"><path d="M110 8 190 44 162 95 110 113 58 95 30 44z M110 8 110 113 M30 44h160 M58 95l52-51 52 51 M30 44l80 69 80-69" /></svg>;
+}
 
 function EarthPlanet() {
   return <div className="md-reference-earth" aria-hidden="true"><div className="md-reference-earth-surface" /><div className="md-reference-earth-lights" /><div className="md-reference-earth-shine" /></div>;
