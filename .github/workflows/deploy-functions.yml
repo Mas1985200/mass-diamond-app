@@ -39,7 +39,7 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
 
       - name: Deploy image-engine
         if: ${{ hashFiles('supabase/functions/image-engine/index.ts', 'supabase/functions/image-engine/core.ts') != '' }}
