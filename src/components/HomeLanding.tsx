@@ -2,7 +2,7 @@ import { useState } from "react";
 import DiamondMark from "./DiamondMark";
 import { useI18n } from "../i18n/I18nProvider";
 
-export type HomeLaunch = { prompt?: string; mode?: "video" };
+export type HomeLaunch = { prompt?: string; mode?: "video" | "voice" };
 type HomeLandingProps = { onLaunch: (launch: HomeLaunch) => void };
 
 const copy = {
@@ -122,7 +122,7 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
     {},
     { prompt: "می‌خواهم از چت هوشمند Mass Diamond استفاده کنم. پاسخ‌ها را با توجه به گفت‌وگوهای قبلی و حافظه من تنظیم کن." },
     { prompt: "برای موضوعی که می‌نویسم جست‌وجوی وب انجام بده؛ اطلاعات تازه را از منابع معتبر پیدا کن و لینک منابع را هم نشان بده: " },
-    { prompt: "می‌خواهم از مکالمه زنده صوتی استفاده کنم. پاسخ‌ها را کوتاه و طبیعی بده و اگر لازم است راهنمای فعال‌کردن میکروفون را بگو." },
+    { mode: "voice" },
     { prompt: "عکسی را پیوست می‌کنم؛ آن را دقیق بررسی کن، فقط چیزهایی را که واقعاً در تصویر می‌بینی توضیح بده و اگر مطمئن نیستی بگو." },
     { prompt: "می‌خواهم یک تصویر با هوش مصنوعی تولید کنم. اگر موتور تولید تصویر در این نسخه فعال نیست، صریح بگو و هیچ تصویر یا نتیجه ساختگی نشان نده." },
     { mode: "video" },
@@ -135,7 +135,7 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
     {},
     { prompt: "I want to use Mass Diamond's AI chat and memory. Use relevant context from this conversation when answering." },
     { prompt: "Search the web for the topic I provide. Prioritize current, reliable sources and include source links: " },
-    { prompt: "I want to use live voice conversation. Keep replies natural and concise, and tell me if microphone permission or setup is needed." },
+    { mode: "voice" },
     { prompt: "I will attach a photo. Inspect only what is actually visible, describe it carefully, and state uncertainty rather than guessing." },
     { prompt: "I want to create an image with AI. If direct image generation is not enabled in this version, say so clearly and do not pretend to have generated one." },
     { mode: "video" },
