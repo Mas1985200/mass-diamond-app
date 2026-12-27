@@ -118,7 +118,7 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
   const text = isPersian ? copy.fa : copy.en;
   const switchLanguage = () => { const next = isPersian ? "en" : "fa"; setHomeLanguage(next); setLanguage(next); };
   const menuKinds = ["home", "assistant", "search", "audio", "vision", "image", "video", "education", "trade", "business", "realEstate", "advertising"];
-  const launches: HomeLaunch[] = [
+  const launches: HomeLaunch[] = isPersian ? [
     {},
     { prompt: "می‌خواهم از چت هوشمند Mass Diamond استفاده کنم. پاسخ‌ها را با توجه به گفت‌وگوهای قبلی و حافظه من تنظیم کن." },
     { prompt: "برای موضوعی که می‌نویسم جست‌وجوی وب انجام بده؛ اطلاعات تازه را از منابع معتبر پیدا کن و لینک منابع را هم نشان بده: " },
@@ -131,6 +131,19 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
     { prompt: "در نقش مشاور کسب‌وکار عمل کن. بازار هدف، رقبا، مدل درآمد، هزینه‌ها، ریسک‌ها و برنامه اجرایی را با فرضیات شفاف تحلیل کن: " },
     { prompt: "برای موضوع املاک، بازار و آگهی‌های به‌روز را بررسی کن. موقعیت، قیمت، هزینه‌های جانبی و ریسک حقوقی را از هم جدا کن و اطلاعات تأییدنشده را مشخص کن: " },
     { prompt: "برای محصول یا کسب‌وکار من یک کمپین تبلیغاتی طراحی کن: مخاطب، پیام، پیشنهاد، کانال، بودجه فرضی، شاخص‌های سنجش و متن آگهی. اجرای واقعی یا انتشار را انجام‌شده فرض نکن: " },
+  ] : [
+    {},
+    { prompt: "I want to use Mass Diamond's AI chat and memory. Use relevant context from this conversation when answering." },
+    { prompt: "Search the web for the topic I provide. Prioritize current, reliable sources and include source links: " },
+    { prompt: "I want to use live voice conversation. Keep replies natural and concise, and tell me if microphone permission or setup is needed." },
+    { prompt: "I will attach a photo. Inspect only what is actually visible, describe it carefully, and state uncertainty rather than guessing." },
+    { prompt: "I want to create an image with AI. If direct image generation is not enabled in this version, say so clearly and do not pretend to have generated one." },
+    { mode: "video" },
+    { prompt: "Act as a careful tutor. Teach the topic step by step for my level, include examples and practice, and cite reliable sources for factual claims: " },
+    { prompt: "Act as an international trade assistant. Research current markets and suppliers, separate costs from risks, cite sources, and never present an unverified supplier or price as confirmed: " },
+    { prompt: "Act as a business advisor. Analyze the target market, competitors, revenue model, costs, risks, and execution steps. Make assumptions explicit: " },
+    { prompt: "Research the real-estate market and current listings for the topic I provide. Separate location, asking price, extra costs, and legal risks; flag unverified information: " },
+    { prompt: "Design an advertising campaign for my product or business: audience, message, offer, channels, assumed budget, KPIs, and ad copy. Do not imply that anything has been published or launched: " },
   ];
 
   return (
