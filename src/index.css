@@ -330,3 +330,22 @@ body{margin:0!important}
   border: 0;
   cursor: pointer;
 }
+
+/* Keep the expanded 12-item feature menu inside the reference drawer. */
+.md-reference-drawer nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(57,255,136,.35) transparent;
+}
+.md-reference-drawer nav button {
+  flex: 0 0 auto;
+}
+@media (max-width: 1100px) {
+  .md-reference-drawer nav {
+    flex: 0 1 auto;
+    overflow: visible;
+  }
+}
