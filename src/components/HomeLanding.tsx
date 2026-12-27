@@ -160,7 +160,7 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
           <div className="md-reference-eyebrow"><span className="md-reference-live-dot" />One app. Every need. Anywhere in the world.</div>
           <h1><span>Hello, I’m</span><strong>Mass Diamond</strong></h1>
           <p className="md-reference-subtitle" dir={direction}>{text.tagline}</p>
-          <form className="md-reference-prompt" onSubmit={(event) => { event.preventDefault(); onLaunch({ prompt: prompt.trim() }); }} dir="ltr"> onLaunch({})} dir="ltr">
+          <form className="md-reference-prompt" onSubmit={(event) => { event.preventDefault(); onLaunch({ prompt: prompt.trim() }); }} dir="ltr">
             <span className="md-reference-prompt-symbol" aria-hidden="true">✧</span><input className="md-reference-prompt-text" dir={direction} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={text.prompt} aria-label={text.prompt} /><button className="md-reference-prompt-submit" type="submit" aria-label={isPersian ? "ارسال" : "Send"}>➜</button>
           </form>
         </div>
