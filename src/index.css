@@ -267,3 +267,28 @@ body{margin:0!important}
  .md-reference-earth{width:100%}
  .md-reference-feature-icon{height:72px}
 }
+
+/* Last proportion pass from live measurements against the reference canvas. */
+.md-reference-visual-left{left:3.6%}
+.md-reference-diamond:after{top:84.5%}
+.md-reference-center{left:35.1%;width:34.4%}
+.md-reference-center h1{margin-top:35px}
+.md-reference-prompt{margin-top:37px}
+.md-reference-visual-right{right:-6.9%;top:42%;width:42%}
+.md-reference-earth{width:min(100%,700px)}
+.md-reference-feature-row{bottom:5.7%}
+.md-reference-drawer{height:65.4vh}
+.md-reference-slogan{bottom:12.5%}
+.md-reference-status{min-width:296px;height:62px}
+@media(max-width:1100px){
+ .md-reference-visual-left{left:auto}
+ .md-reference-center{left:auto;width:min(100%,620px)}
+ .md-reference-center h1{margin-top:15px}
+ .md-reference-prompt{margin-top:18px}
+ .md-reference-visual-right{right:auto;top:auto;width:min(72vw,330px)}
+ .md-reference-earth{width:100%}
+ .md-reference-feature-row{bottom:auto}
+ .md-reference-drawer{height:auto}
+ .md-reference-slogan{bottom:auto}
+ .md-reference-status{min-width:220px;height:58px}
+}
