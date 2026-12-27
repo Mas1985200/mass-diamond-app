@@ -20,6 +20,7 @@ function AppGate() {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [hasEntered, setHasEntered] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -58,6 +59,26 @@ function AppGate() {
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  if (!hasEntered) {
+    return (
+      <main className="fixed inset-0 flex min-h-screen w-full items-center justify-center overflow-hidden bg-black">
+        <button
+          type="button"
+          className="flex h-full w-full cursor-pointer items-center justify-center border-0 bg-black p-0"
+          onClick={() => setHasEntered(true)}
+          aria-label="Enter Mass Diamond"
+        >
+          <img
+            src="/reference.png"
+            alt="Mass Diamond"
+            className="block h-full w-full object-contain"
+            draggable={false}
+          />
+        </button>
+      </main>
+    );
+  }
 
   if (isLoadingSession) {
     return (
