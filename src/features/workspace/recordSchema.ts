@@ -49,7 +49,7 @@ export function createWorkspaceRecordInput(
   titleValue: unknown,
   values: Record<string, unknown>,
 ): WorkspaceRecordInput | null {
-  if (!isWorkspaceDomain(domain)) return null;
+  if (!isWorkspaceDomain(domain) || typeof values !== "object" || values === null || Array.isArray(values)) return null;
 
   const title = cleanText(titleValue, 120);
   if (!title) return null;
