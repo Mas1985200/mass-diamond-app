@@ -122,7 +122,7 @@ function DiamondOrbit() {
 }
 
 export default function HomeLanding({ onEnter }: HomeLandingProps) {
-  const { language, setLanguage } = useI18n();
+  const { language, direction, setLanguage } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const isPersian = language === "fa";
   const text = isPersian ? copy.fa : copy.en;
@@ -130,7 +130,7 @@ export default function HomeLanding({ onEnter }: HomeLandingProps) {
   const switchLanguage = () => setLanguage(isPersian ? "en" : "fa");
 
   return (
-    <main className="md-home" dir={isPersian ? "rtl" : "ltr"}>
+    <main className="md-home" dir={direction}>
       <div className="md-home-stars" aria-hidden="true" />
       <div className="md-home-glow md-home-glow-top" aria-hidden="true" />
       <div className="md-home-glow md-home-glow-bottom" aria-hidden="true" />
