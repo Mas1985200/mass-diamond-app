@@ -107,9 +107,12 @@ async function tryModels(
       endpoint,
     );
 
-    // Refused only because this minute's token allowance is nearly used up:
-    // ask the same model again with less room for the answer, if that fits.
-    if (!round.ok && round.status === 429) {
+    // Refused only because this minute's token allowance is nearly used up
+    // (429) or because input plus the room reserved for the answer exceeds
+    // the model's per-minute limit on its own (413): ask the same model again
+    // with less room for the answer, if that fits. A 413 whose input alone
+    // exceeds the limit returns null here and falls through unchanged.
+    if (!round.ok && (round.status === 429 || round.status === 413)) {
       const outputLimit = outputTokenLimit(round.error);
       const smaller =
         outputLimit !== null

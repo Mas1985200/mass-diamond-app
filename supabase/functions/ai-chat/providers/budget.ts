@@ -27,14 +27,17 @@ export function shrinkForTokenLimit(
     return null;
   }
 
-  const numbers = /Limit\s+(\d+),\s*Used\s+(\d+),\s*Requested\s+(\d+)/i.exec(errorText);
+  // Groq sends "Limit X, Used Y, Requested Z" on 429 minute limits, but a
+  // single oversized request (413) is reported without "Used Y":
+  // "Limit 8000, Requested 10011". Handle both forms.
+  const numbers = /Limit\s+(\d+),\s*(?:Used\s+(\d+),\s*)?Requested\s+(\d+)/i.exec(errorText);
 
   if (!numbers) {
     return null;
   }
 
   const limit = Number(numbers[1]);
-  const used = Number(numbers[2]);
+  const used = numbers[2] !== undefined ? Number(numbers[2]) : 0;
   const requested = Number(numbers[3]);
   const prompt = requested - sentMaxTokens;
   const room = limit - used - prompt - SAFETY_TOKENS;
