@@ -16,6 +16,7 @@ import { VOICE_LABELS } from "../../features/voice/voiceMessages";
 import { CHAT_ERROR_MESSAGES } from "../../features/chat/errorMessages";
 import { joinAnswers, splitChoices } from "../../features/chat/choices";
 import EntryIntro from "./EntryIntro";
+import { shouldAutoSendInitialPrompt } from "../homeLaunch";
 import MarkdownText from "./MarkdownText";
 import DirectionsButton from "./DirectionsButton";
 import ChoiceRow from "./ChoiceRow";
@@ -66,13 +67,13 @@ const CHAT_UI_TEXT = {
   zh: {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
-    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
+    cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没帮助",
     voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "首次使用会下载约 46 MB 的波斯语语音模型，并缓存以供离线使用。", voicePlaybackError: "此设备无法播放语音。", voiceChatNoPersianVoice: "波斯语语音模型加载失败，请检查网络后重试。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
     photoError: { unsupported: "केवल चित्र।", unreadable: "पढ़ा नहीं जा सका।", limit: `अधिकतम ${MAX_PHOTOS}।` },
-    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", pauseListen: "रोकें", resumeListen: "जारी रखें", stopListen: "बंद करें", like: "उपयोगी", dislike: "उपयोगी नहीं",
+    cancelMode: "रद्द", goToLast: "अंतिम", attachPhoto: "संलग्न", send: "भेजें", voiceChat: "आवाज़", listen: "सुनें", pauseListen: "रोकें", resumeListen: "जारी रखें", stopListen: "बंद करें", like: "उपयोगी", dislike: "नहीं",
     voiceNotInstalled: "इस डिवाइस पर इस भाषा की आवाज़ इंस्टॉल नहीं है।", livePreviewUnavailable: "इस ब्राउज़र में लाइव पूर्वावलोकन उपलब्ध नहीं है; रिकॉर्डिंग रुकने के बाद अंतिम पाठ दिखेगा।", voiceLoading: "पहली बार लगभग 46 MB का फ़ारसी वॉइस मॉडल डाउनलोड होगा और ऑफ़लाइन उपयोग के लिए कैश होगा।", voicePlaybackError: "इस डिवाइस पर ऑडियो नहीं चल सका।", voiceChatNoPersianVoice: "फ़ारसी वॉइस मॉडल लोड नहीं हो सका। नेटवर्क जाँचकर फिर प्रयास करें।",
   }
 };
@@ -324,14 +325,14 @@ function round4(value: number): number { return Math.round(value * 10_000) / 10_
 function readPosition(timeoutMs: number, maximumAgeMs: number): Promise<LocationFix> { return new Promise((resolve, reject) => { if (typeof navigator === "undefined" || !navigator.geolocation) { reject(new Error("unsupported")); return; } navigator.geolocation.getCurrentPosition((position) => resolve({ lat: round4(position.coords.latitude), lon: round4(position.coords.longitude), at: Date.now() }), (failure) => reject(failure), { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: maximumAgeMs }); }); }
 function buildVoiceContext(messages: readonly { readonly role: string; readonly content: string }[], draft: string): string { const recent: string[] = []; for (let index = messages.length - 1; index >= 0; index -= 1) { const message = messages[index]; if (!message || message.role !== "user") continue; const text = message.content.replace(/\s+/g, " ").trim(); if (text) recent.unshift(text.slice(-VOICE_CONTEXT_MESSAGE_CHARS)); if (recent.length >= VOICE_CONTEXT_MESSAGES) break; } const current = draft.replace(/\s+/g, " ").trim(); return [...recent, ...(current ? [current] : [])].join(" "); }
 
-export default function ChatScreen({ initialPrompt = "", initialVoice = false }: { readonly initialPrompt?: string; readonly initialVoice?: boolean }) {
+export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false, initialVoice = false }: { readonly initialPrompt?: string; readonly autoSendPrompt?: boolean; readonly initialVoice?: boolean }) {
   const { language, direction, setLanguage } = useI18n();
   const lang = language === "fa" ? "fa" : language === "zh" ? "zh" : language === "hi" ? "hi" : "en";
   const voiceLanguage = language;
   const uiText = CHAT_UI_TEXT[lang];
 
   const { messages, isSending, isStreaming, error, canRetry, sendMessage, retry, cancelCurrentResponse, reset, setMessageFeedback } = useChat();
-  const [draft, setDraft] = useState(initialPrompt);
+  const [draft, setDraft] = useState(autoSendPrompt ? "" : initialPrompt);
   const [voicePreview, setVoicePreview] = useState("");
   const [activeId, setActiveId] = useState<string | null>(() => initialModeId(window.location.pathname));
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
@@ -513,7 +514,7 @@ export default function ChatScreen({ initialPrompt = "", initialVoice = false }:
   useEffect(() => { if (!hasMessages || !stickToBottomRef.current) return; if (!touchingRef.current) scrollToBottom(); const frame = requestAnimationFrame(() => { if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); return () => { cancelAnimationFrame(frame); }; }, [messages, showThinking, error, hasMessages, viewportHeight, scrollToBottom]);
   useEffect(() => { if (!hasMessages || typeof ResizeObserver === "undefined") return; const main = mainRef.current; const list = listRef.current; if (!main || !list) return; const observer = new ResizeObserver((entries) => { for (const entry of entries) { if (entry.target === main) lastResizeAtRef.current = Date.now(); } if (stickToBottomRef.current && !touchingRef.current) scrollToBottom(); }); observer.observe(main); observer.observe(list); return () => { observer.disconnect(); }; }, [hasMessages, scrollToBottom]);
 
-  const handleScroll = () => { const element = mainRef.current; if (!element || !hasMessages) return; const previousTop = lastScrollTopRef.current; const currentTop = element.scrollTop; lastScrollTopRef.current = currentTop; const scrolledUp = currentTop < previousTop - 1; if (touchingRef.current) { if (scrolledUp) { stickToBottomRef.current = false; setShowJump(true); } return; } const distance = element.scrollHeight - currentTop - element.clientHeight; if (distance < STICK_THRESHOLD_PX) { stickToBottomRef.current = true; setShowJump(false); return; } const resizedRecently = Date.now() - lastResizeAtRef.current < RESIZE_GRACE_MS; if (scrolledUp && !resizedRecently) { stickToBottomRef.current = false; setShowJump(true); return; } if (stickToBottomRef.current) scrollToBottom(); else setShowJump(true); };
+  const handleScroll = () => { const element = mainRef.current; if (!element || !hasMessages) return; const previousTop = lastScrollTopRef.current; const currentTop = element.scrollTop; lastScrollTopRef.current = currentTop; const scrolledUp = currentTop < previousTop - 1; if (touchingRef.current) { if (scrolledUp) { stickToBottomRef.current = false; setShowJump(true); } return; } const distance = element.scrollHeight - currentTop - element.clientHeight; if (distance < STICK_THRESHOLD_PX) { stickToBottomRef.current = true; setShowJump(false); return; } const resizedRecently = Date.now() - lastResizeAtRef.current < RESIZE_GRACE_MS; if (scrolledUp && !resizedRecently) { stickToBottomRef.current = false; setShowJump(true); } if (stickToBottomRef.current) scrollToBottom(); else setShowJump(true); };
   const handleTouchStart = () => { touchingRef.current = true; };
   const handleTouchEnd = () => { touchingRef.current = false; const element = mainRef.current; if (!element) return; if (element.scrollHeight - element.scrollTop - element.clientHeight < STICK_THRESHOLD_PX) { stickToBottomRef.current = true; setShowJump(false); } };
   const handleWheel = (event: WheelEvent<HTMLElement>) => { if (event.deltaY < 0 && hasMessages) { stickToBottomRef.current = false; setShowJump(true); } };
@@ -609,6 +610,21 @@ export default function ChatScreen({ initialPrompt = "", initialVoice = false }:
   const handleFilesChosen = async (event: ChangeEvent<HTMLInputElement>) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length === 0) return; setIsPreparing(true); setPhotoError(null); try { const result = await addImages(photos, files); setPhotos(result.photos); setPhotoError(result.error); } finally { setIsPreparing(false); } };
   const handleRemovePhoto = (id: string) => { setPhotos((previous) => previous.filter((photo) => photo.id !== id)); setPhotoError(null); };
   const handleSend = async () => { await submit(draft); };
+
+  // Homepage prompt: send it once on open instead of leaving it in the draft
+  // for a second Send press. Deferred one tick so StrictMode's first cleanup
+  // cancels its own timer and only one message is ever sent.
+  const autoSentInitialRef = useRef(false);
+  useEffect(() => {
+    if (!shouldAutoSendInitialPrompt(initialPrompt, autoSendPrompt) || autoSentInitialRef.current) return;
+    const timer = window.setTimeout(() => {
+      autoSentInitialRef.current = true;
+      void submit(initialPrompt);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // Run only for the initial launch prompt of this mounted screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handlePickChoice = (messageId: string, total: number, index: number, option: string) => { if (isSending || isPreparing || voiceBusy) return; const before = picked && picked.messageId === messageId ? picked.answers : []; const answers: (string | null)[] = Array.from({ length: total }, (_, position) => before[position] ?? null); answers[index] = option; const complete = answers.filter((answer): answer is string => answer !== null); if (complete.length === total) { setPicked(null); void submit(joinAnswers(complete)); return; } setPicked({ messageId, answers }); };
   
