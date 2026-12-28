@@ -18,6 +18,7 @@ import { joinAnswers, splitChoices } from "../../features/chat/choices";
 import EntryIntro from "./EntryIntro";
 import MarkdownText from "./MarkdownText";
 import DirectionsButton from "./DirectionsButton";
+import MapCanvas from "./MapCanvas";
 import ChoiceRow from "./ChoiceRow";
 import VoiceStatusBar from "./VoiceStatusBar";
 import PhotosCard, { parsePhotosCard, type PhotosCardData } from "./PhotosCard";
@@ -43,7 +44,6 @@ const RESIZE_GRACE_MS = 400;
 const LOCATION_REFRESH_MS = 120_000;
 const SEND_IMAGE_SRC = "/send-diamond-full.png";
 const NO_PAGE_ZOOM = "pan-x pan-y";
-const TILE_SIZE = 256;
 const PREVIEW_ZOOM = 16;
 const PREVIEW_HEIGHT = 168;
 const VOICE_ERROR_VISIBLE_MS = 6_000;
@@ -128,7 +128,7 @@ const SEARCH_GLOW_CSS = `
 
 type Lang = "fa" | "en";
 interface ClockCardData { readonly t: "clock"; readonly iso: string; readonly zone: string; readonly ref?: string; readonly label?: string; readonly lang: Lang; }
-interface PlaceItem { readonly name: string; readonly address: string; readonly lat: number; readonly lon: number; readonly km?: number; }
+interface PlaceItem { readonly name: string; readonly address: string; readonly lat: number; readonly lon: number; readonly km?: number; readonly zoom?: number; }
 interface PlacesCardData { readonly t: "places"; readonly lang: Lang; readonly items: readonly PlaceItem[]; }
 type CardData = ClockCardData | PlacesCardData | PhotosCardData | SourcesCardData | VideoCardData | FilmCardData;
 
@@ -269,24 +269,16 @@ function ClockCard({ card }: { readonly card: ClockCardData }) {
 }
 
 function coord(value: number): string { return value.toFixed(6); }
-function osmHref(item: PlaceItem): string { return `https://www.openstreetmap.org/?mlat=${coord(item.lat)}&mlon=${coord(item.lon)}#map=17/${coord(item.lat)}/${coord(item.lon)}`; }
 function geoHref(item: PlaceItem): string { return `geo:${coord(item.lat)},${coord(item.lon)}?q=${coord(item.lat)},${coord(item.lon)}(${encodeURIComponent(item.name)})`; }
-function embedSrc(item: PlaceItem, lonSpan: number): string { const latSpan = lonSpan / 2; const bbox = [item.lon - lonSpan, item.lat - latSpan, item.lon + lonSpan, item.lat + latSpan].map(coord).join(","); return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coord(item.lat)},${coord(item.lon)}`; }
 function distanceLabel(km: number, lang: Lang): string { if (km < 1) { const meters = Math.max(10, Math.round((km * 1000) / 10) * 10); return lang === "fa" ? `${meters.toLocaleString("fa-IR")} متر` : `${meters} m`; } return lang === "fa" ? `${km.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} کیلومتر` : `${km.toLocaleString("en-US", { maximumFractionDigits: 1 })} km`; }
 
 const PILL_CLASS = "rounded-full border border-[rgba(57,255,136,0.35)] px-3 py-1 text-xs text-primary transition-colors hover:bg-[rgba(57,255,136,0.08)]";
 
-function tileFraction(lat: number, lon: number, zoom: number): { readonly x: number; readonly y: number } { const n = 2 ** zoom; const latRad = (lat * Math.PI) / 180; return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n }; }
-
 function MapPreview({ item, label }: { readonly item: PlaceItem; readonly label: string; }) {
-  const n = 2 ** PREVIEW_ZOOM; const { x, y } = tileFraction(item.lat, item.lon, PREVIEW_ZOOM); const tiles: Array<{ readonly key: string; readonly src: string; readonly left: string; readonly top: string; }> = [];
-  for (let tx = Math.floor(x - 0.9); tx <= Math.floor(x + 0.9); tx += 1) { for (let ty = Math.floor(y - 0.4); ty <= Math.floor(y + 0.4); ty += 1) { if (ty < 0 || ty >= n) continue; const wrapped = ((tx % n) + n) % n; tiles.push({ key: `${tx}/${ty}`, src: `https://tile.openstreetmap.org/${PREVIEW_ZOOM}/${wrapped}/${ty}.png`, left: `calc(50% + ${Math.round((tx - x) * TILE_SIZE)}px)`, top: `calc(50% + ${Math.round((ty - y) * TILE_SIZE)}px)` }); } }
   return (
     <div dir="ltr" className="relative w-full overflow-hidden bg-[#0b120d]" style={{ height: PREVIEW_HEIGHT }}>
-      {tiles.map((tile) => (<img key={tile.key} src={tile.src} alt="" width={TILE_SIZE} height={TILE_SIZE} loading="lazy" draggable={false} referrerPolicy="origin" className="absolute max-w-none select-none" style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }} />))}
-      <svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true" style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -100%)", filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.45))" }}><path d="M15 37C15 37 2 23.5 2 14.5a13 13 0 0 1 26 0C28 23.5 15 37 15 37Z" fill="#39ff88" stroke="#0b2415" strokeWidth="2" /><circle cx="15" cy="14.5" r="5" fill="#0b2415" /></svg>
-      <span className="absolute left-2 top-2 rounded-full bg-black/70 px-3 py-1 text-[11px] text-primary">{label}</span>
-      <span className="absolute bottom-1 right-1 rounded bg-white/80 px-1 text-[9px] text-black/70">© OpenStreetMap</span>
+      <MapCanvas lat={item.lat} lon={item.lon} zoom={PREVIEW_ZOOM} interactive={false} label={item.name} />
+      <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/70 px-3 py-1 text-[11px] text-primary">{label}</span>
     </div>
   );
 }
@@ -297,8 +289,8 @@ function MapViewer({ item, lang, onClose }: { readonly item: PlaceItem; readonly
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={item.name} dir={rtl ? "rtl" : "ltr"} className="fixed inset-0 z-[100] flex flex-col bg-[#060907]">
       <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ touchAction: "none" }}><div className="min-w-0"><div dir="auto" className="truncate text-sm font-semibold text-text">{item.name}</div>{item.address && <div dir="auto" className="truncate text-xs text-text-subtle">{item.address}</div>}</div><button type="button" onClick={onClose} aria-label={rtl ? "بستن نقشه" : "Close map"} className="md-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl leading-none text-primary">×</button></div>
-      <iframe src={embedSrc(item, 0.012)} title={item.name} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 border-0" />
-      <div className="flex flex-wrap gap-2 px-4 py-3"><a href={geoHref(item)} className={PILL_CLASS}>{rtl ? "باز کردن در برنامه‌ی نقشه" : "Open in Maps app"}</a><DirectionsButton target={{ lat: item.lat, lon: item.lon, name: item.name }} rtl={rtl} className={PILL_CLASS} /><a href={osmHref(item)} target="_blank" rel="noopener noreferrer" className={PILL_CLASS}>OpenStreetMap</a></div>
+      <div className="min-h-0 flex-1"><MapCanvas lat={item.lat} lon={item.lon} zoom={item.zoom ?? 16} interactive label={item.name} /></div>
+      <div className="flex flex-wrap gap-2 px-4 py-3"><a href={geoHref(item)} className={PILL_CLASS}>{rtl ? "باز کردن در برنامه‌ی نقشه" : "Open in Maps app"}</a><DirectionsButton target={{ lat: item.lat, lon: item.lon, name: item.name }} rtl={rtl} className={PILL_CLASS} /><a href={`https://www.openstreetmap.org/?mlat=${coord(item.lat)}&mlon=${coord(item.lon)}#map=17/${coord(item.lat)}/${coord(item.lon)}`} target="_blank" rel="noopener noreferrer" className={PILL_CLASS}>OpenStreetMap</a></div>
     </div>, document.body
   );
 }

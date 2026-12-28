@@ -2,20 +2,16 @@
 // find_place tool: specific places and near-me search.
 // For a specific place the server writes the short answer itself from the
 // map and Wikipedia data, so the model cannot add invented details.
-// The model says which place it means (names in several languages, country,
-// approximate coordinates from its own knowledge); the server only verifies it:
-// a result is trusted when it lies near the model's coordinates, or when
-// Wikipedia confirms it, and a result in another country than the one the
-// model named is dropped. When the model gives no country code, the country is
-// read from the end of the search text ("name, city, country"). When the main
-// map service refuses our requests the lookup moves to Photon. When the
-// model's own hints turn out to be wrong, the place is looked up again by name
-// alone through Wikipedia. Several places can be asked in one call (the
-// "places" list); each gets its own card and answer, in order.
-// Names and summaries come in the user's language; when no article exists in
-// that language the summary is left out instead of showing a foreign language,
-// and the model's one-line description is used instead. The country on the
-// card always comes from the pin itself, never from the model's words.
+// The model supplies only the exact place name in the user's original
+// language and script. Model-generated coordinates, region labels and
+// descriptions are ignored: the server resolves pins from geocoding and
+// Wikipedia data. Country context is inferred only from the user's query.
+// If public geocoders are unavailable, a matching Wikipedia article can still
+// provide its own coordinates for a named place. Several places can be asked
+// in one call (the "places" list); each gets its own card and answer, in order.
+// Names and summaries come from localized Wikipedia content; when no article
+// exists in the user's language, the summary is omitted rather than showing a
+// foreign-language description. The country on the card comes from the pin.
 // When nothing is found the server writes a fixed "not found" sentence, so the
 // model never invents an answer.
 
@@ -45,7 +41,7 @@ import {
   type WikiPlaceHit,
 } from "./wiki.ts";
 import { isNominatimBlocked } from "./nominatim-gate.ts";
-import { namesDisagree } from "./places-name.ts";
+import { namesDisagree, placeTitleMatchesQuery } from "./places-name.ts";
 
 const ABOUT_MAX_CHARS = 400;
 const AMBIGUOUS_IMPORTANCE = 0.55;
@@ -143,55 +139,11 @@ function kmApart(
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function toCoordinate(value: unknown): number {
-  if (typeof value === "number") {
-    return value;
-  }
-
-  if (typeof value === "string" && value.trim().length > 0) {
-    return Number(value);
-  }
-
-  return Number.NaN;
-}
-
-function readHints(args: Record<string, unknown>): PlaceHints {
-  const code =
-    typeof args.country_code === "string"
-      ? args.country_code.trim().toLowerCase()
-      : "";
-  const local =
-    typeof args.local_name === "string"
-      ? args.local_name.trim().slice(0, 120)
-      : "";
-  const display =
-    typeof args.display_name === "string"
-      ? args.display_name.trim().slice(0, 80)
-      : "";
-  const region =
-    typeof args.region === "string" ? args.region.trim().slice(0, 120) : "";
-  const description =
-    typeof args.description === "string"
-      ? args.description.trim().slice(0, 300)
-      : "";
-  const lat = toCoordinate(args.approx_lat);
-  const lon = toCoordinate(args.approx_lon);
-
-  const hasApprox =
-    Number.isFinite(lat) &&
-    Number.isFinite(lon) &&
-    Math.abs(lat) <= 90 &&
-    Math.abs(lon) <= 180 &&
-    !(lat === 0 && lon === 0);
-
-  return {
-    ...(/^[a-z]{2}$/.test(code) ? { countryCode: code } : {}),
-    ...(local ? { localName: local } : {}),
-    ...(display ? { displayName: display } : {}),
-    ...(region ? { region } : {}),
-    ...(description ? { description } : {}),
-    ...(hasApprox ? { approx: { lat, lon } } : {}),
-  };
+function readHints(_args: Record<string, unknown>): PlaceHints {
+  // Never trust model-inferred location metadata. In particular, a guessed
+  // region can silently redirect a Persian place name to a different city.
+  // Country hints are inferred only from the user's actual query text.
+  return {};
 }
 
 // Keeps only the names and the country. Used when the model's coordinates,
@@ -745,37 +697,6 @@ function placeNameOf(query: string): string {
   return first || query;
 }
 
-function nameTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((token) => token.length >= 2);
-}
-
-// Used when no coordinates are available to judge a Wikipedia page: enough
-// words of the searched name must appear in the page title. Names of one or
-// two words need all their words; longer names need half of them.
-function relatesToName(title: string, name: string): boolean {
-  const wanted = nameTokens(name);
-
-  if (wanted.length === 0) {
-    return false;
-  }
-
-  const available = nameTokens(title);
-  const matched = wanted.filter((word) =>
-    available.some(
-      (candidate) =>
-        candidate === word || (word.length >= 3 && candidate.includes(word)),
-    ),
-  );
-
-  const needed =
-    wanted.length <= 2 ? wanted.length : Math.ceil(wanted.length / 2);
-
-  return matched.length >= needed;
-}
-
 function uniqueTexts(values: readonly string[]): string[] {
   const unique: string[] = [];
 
@@ -815,8 +736,8 @@ function wikiCandidate(hit: WikiPlaceHit, ctx: ToolContext): PlaceCandidate {
   };
 }
 
-// With coordinates from the model, the first Wikipedia page near them is the
-// place; without them the page title must relate to the searched text.
+// A Wikipedia result is accepted only when its title relates to the searched
+// place name; model-guessed coordinates are never used to choose a page.
 function pickWikiHit(
   hits: readonly WikiPlaceHit[],
   searched: string,
@@ -834,7 +755,7 @@ function pickWikiHit(
     );
   }
 
-  return hits.find((hit) => relatesToName(hit.title, searched)) ?? null;
+  return hits.find((hit) => placeTitleMatchesQuery(hit.title, searched)) ?? null;
 }
 
 // Asks Wikipedia which place a name most likely means. The name is searched
@@ -1091,8 +1012,7 @@ function buildAttempts(query: string, hints: PlaceHints): Attempt[] {
   return attempts;
 }
 
-// One search: the main map service while it accepts our requests, otherwise
-// Photon (pulled towards the model's coordinates).
+// One search: Nominatim while it accepts our requests, otherwise Photon.
 async function lookupText(
   text: string,
   countryCode: string | undefined,
