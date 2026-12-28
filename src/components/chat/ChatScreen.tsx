@@ -546,7 +546,7 @@ export default function ChatScreen({ initialPrompt = "", initialVoice = false }:
     setDraft(""); 
     setPhotos([]); 
     setPhotoError(null); 
-    const sentMode = activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined; 
+    const sentMode = voiceChatEnabledRef.current ? "voice" : activeId === VIDEO_MODE_ID ? VIDEO_MODE_ID : undefined; 
     setActiveId((current) => modeAfterSending(current)); 
     await sendMessage(text, { photos: attached, ...(sentMode ? { mode: sentMode } : {}), ...(fix ? { location: { lat: fix.lat, lon: fix.lon } } : {}) }); 
   };

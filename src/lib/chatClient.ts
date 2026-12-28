@@ -67,7 +67,7 @@ export interface StreamChatMessageInput {
   readonly images?: readonly string[];
   // The chat mode the message is sent in. Only "video" (make a video) is
   // understood by the server; leave it out for a normal message.
-  readonly mode?: "video";
+  readonly mode?: "video" | "voice";
   // The video model picked in the video model chooser. Only sent in the video
   // mode; leave it out for "auto" so the engine chooses.
   readonly videoModel?: string;
@@ -511,7 +511,9 @@ export async function streamChatMessage(
     body.images = [...input.images];
   }
 
-  if (input.mode === "video") {
+  if (input.mode === "voice") {
+    body.mode = "voice";
+  } else if (input.mode === "video") {
     body.mode = "video";
 
     if (input.videoModel) {

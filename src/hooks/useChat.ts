@@ -40,8 +40,8 @@ export interface ChatLocation {
 export interface SendOptions {
   readonly location?: ChatLocation;
   readonly photos?: readonly AttachedPhoto[];
-  // The chat mode of this message. Only "video" (make a video) is sent on.
-  readonly mode?: "video";
+  // The chat mode of this message: video generation or low-latency voice chat.
+  readonly mode?: "video" | "voice";
   // The video model picked in the chooser; left out for "auto". Only sent on
   // together with the video mode.
   readonly videoModel?: string;
@@ -295,7 +295,7 @@ export function useChat(): UseChatResult {
   );
   const failedLocationRef = useRef<ChatLocation | null>(null);
   const failedPhotosRef = useRef<readonly AttachedPhoto[]>([]);
-  const failedModeRef = useRef<"video" | null>(null);
+  const failedModeRef = useRef<"video" | "voice" | null>(null);
   const failedVideoModelRef = useRef<string | null>(null);
   const generationRef = useRef(0);
 
@@ -321,7 +321,7 @@ export function useChat(): UseChatResult {
       location: ChatLocation | null,
       photos: readonly AttachedPhoto[],
       shownText: string,
-      mode: "video" | null,
+      mode: "video" | "voice" | null,
       videoModel: string | null,
     ): Promise<boolean> => {
       if (sendingRef.current) {
@@ -369,7 +369,9 @@ export function useChat(): UseChatResult {
           images: photos.map((photo) => photo.dataUrl),
           ...(mode === "video"
             ? { mode, ...(videoModel ? { videoModel } : {}) }
-            : {}),
+            : mode === "voice"
+              ? { mode }
+              : {}),
           signal: controller.signal,
           onMeta: (meta) => {
             if (generation !== generationRef.current) {
