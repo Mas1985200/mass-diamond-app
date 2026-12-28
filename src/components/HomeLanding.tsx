@@ -174,8 +174,7 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
       <section id="top" className="md-reference-stage">
         <div className="md-reference-visual-left"><EmeraldDiamond /></div>
         <div className="md-reference-center" dir="ltr">
-          <div className="md-reference-eyebrow"><span className="md-reference-live-dot" />One app. Every need. Anywhere in the world.</div>
-          <h1><span>Hello, I’m</span><strong>Mass Diamond</strong></h1>
+          <h1><strong>Mass Diamond</strong></h1>
           <p className="md-reference-subtitle" dir={direction}>{text.tagline}</p>
           <form className="md-reference-prompt" onSubmit={(event) => { event.preventDefault(); onLaunch({ prompt: prompt.trim() }); }} dir="ltr">
             <span className="md-reference-prompt-symbol" aria-hidden="true">✧</span><input className="md-reference-prompt-text" dir={direction} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={text.prompt} aria-label={text.prompt} /><button className="md-reference-prompt-submit" type="submit" aria-label={isPersian ? "ارسال" : "Send"}>➜</button>
@@ -187,8 +186,6 @@ export default function HomeLanding({ onLaunch }: HomeLandingProps) {
             <span className="md-reference-feature-icon"><FeatureArt kind={symbol === "♫" ? "audio" : symbol === "▣" ? "video" : symbol === "◎" ? "trade" : "diamond"} /></span><strong>{title}</strong><small>{description}</small><span className="md-reference-feature-start">{text.start}<b>›</b></span>
           </button>)}
         </div>
-        <div className="md-reference-slogan" dir={direction}>{text.slogan}</div>
-        <div className="md-reference-status" dir={direction}><span>{text.status}</span><i>▥</i></div>
       </section>
     </main>
   );
