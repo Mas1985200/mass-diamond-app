@@ -101,5 +101,5 @@ function AppGate() {
     return <WorkspaceModule domain={launch.domain} onBack={() => setLaunch({})} onAskAI={(prompt) => setLaunch({ prompt })} />;
   }
 
-  return <ChatScreen initialPrompt={launch.prompt ?? ""} initialVoice={launch.mode === "voice"} />;
+  return <ChatScreen initialPrompt={launch.prompt ?? ""} autoSendPrompt={launch.autoSend === true} initialVoice={launch.mode === "voice"} />;
 }
