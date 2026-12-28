@@ -45,3 +45,8 @@ jobs:
         run: supabase functions deploy image-engine --project-ref xcmvzyoadzhyyrsgywnv --use-api --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+      - name: Deploy deepgram-token
+        run: supabase functions deploy deepgram-token --project-ref xcmvzyoadzhyyrsgywnv --use-api --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
