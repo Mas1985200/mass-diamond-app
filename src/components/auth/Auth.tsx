@@ -240,7 +240,7 @@ export default function Auth({ supabase, recoveryMode = false, onPasswordUpdated
         <section className="mx-auto w-full max-w-[470px]">
           <div className="mb-6 flex items-center justify-between lg:hidden">
             <div className="flex items-center gap-3">
-              <DiamondMark size={50} title={t("auth.brand")} />
+              <DiamondMark size={50} title={t("auth.brand")} style={{ width: 76 }} />
               <span className="text-lg font-bold tracking-tight">{t("auth.brand")}</span>
             </div>
             <div className="flex rounded-full border border-white/10 bg-white/[0.04] p-1 text-xs">
@@ -258,11 +258,6 @@ export default function Auth({ supabase, recoveryMode = false, onPasswordUpdated
             </div>
 
             <div className="mb-7 text-center">
-              <div className="mb-4 flex justify-center lg:hidden">
-                <div className="rounded-2xl border border-[#39ff88]/15 bg-[#39ff88]/[0.06] p-3">
-                  <span className="text-2xl text-[#39ff88]">✦</span>
-                </div>
-              </div>
               <h2 className="text-2xl font-semibold tracking-tight text-white">{title}</h2>
               <p className="mt-2 text-sm leading-6 text-white/50">{subtitle}</p>
             </div>
