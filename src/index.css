@@ -429,3 +429,82 @@ body{margin:0!important}
 @keyframes md-image-spin { to { transform:rotate(360deg); } }
 @media(max-width:850px) { .md-image-studio-content { grid-template-columns:1fr; } .md-image-studio-intro { grid-column:auto; } .md-image-studio-result { min-height:260px; } }
 @media(max-width:520px) { .md-image-studio-content { width:calc(100% - 22px); padding-top:28px; } .md-image-studio-form,.md-image-studio-result { padding:16px; border-radius:16px; } .md-image-studio-header { min-height:60px; padding-inline:12px; } }
+
+
+/* Precision pass: keep the original hero composition uncluttered. */
+.md-reference-home{overflow:hidden;background:radial-gradient(ellipse at 18% 43%,rgba(0,255,170,.18),transparent 30%),radial-gradient(ellipse at 75% 46%,rgba(0,190,170,.16),transparent 32%),linear-gradient(115deg,#000805 0%,#00100b 48%,#000604 100%)}
+.md-reference-header .md-brand{display:none}
+.md-reference-stage{height:100%;min-height:0}
+.md-reference-visual-left{left:1.5%;top:15%;width:32%;height:39%}
+.md-reference-diamond{width:100%;max-width:560px;height:100%}
+.md-reference-diamond svg{width:90%;height:auto}
+.md-reference-visual-right{right:14.5%;top:20%;width:23%;height:38%}
+.md-reference-earth{width:min(100%,390px)}
+.md-reference-center{left:32%;top:17%;width:37%;height:34%;align-items:center;justify-content:center;text-align:center}
+.md-reference-center h1{align-items:center;margin:0;font-size:clamp(42px,4.4vw,68px);letter-spacing:-.035em;text-align:center}
+.md-reference-center h1 strong{white-space:nowrap}
+.md-reference-subtitle{margin-top:18px;text-align:center;font-size:clamp(13px,1.15vw,17px)}
+.md-reference-prompt{width:100%;margin-top:28px;min-height:72px}
+.md-reference-feature-row{left:3%;bottom:3.5%;width:82%;height:24%;gap:13px}
+.md-reference-feature-card{padding:12px 12px 13px;border-radius:22px;justify-content:center}
+.md-reference-feature-icon{height:66px;font-size:52px}
+.md-reference-feature-icon svg{width:100%;height:100%;max-height:66px}
+.md-reference-feature-card strong{margin-top:7px;font-size:clamp(12px,1.15vw,17px)}
+.md-reference-feature-card small{margin-top:7px;font-size:clamp(10px,.9vw,13px)}
+.md-reference-feature-start{min-height:36px;margin-top:10px;font-size:12px}
+.md-reference-drawer{right:1.5%;top:8%;width:13.5%;min-width:205px;max-width:245px;height:77%;padding:48px 10px 12px;border-radius:22px}
+.md-reference-drawer nav{gap:2px}
+.md-reference-drawer nav button{min-height:40px;padding:4px 8px;font-size:12px}
+.md-reference-nav-icon{width:29px;height:29px}
+.md-reference-nav-icon svg{width:22px;height:22px}
+.md-reference-drawer-enter{min-height:42px;font-size:12px}
+@media(max-width:1100px){
+ .md-reference-home{height:auto;min-height:100svh;overflow-x:hidden;overflow-y:auto}
+ .md-reference-header{position:relative;width:94%;height:70px;left:auto;margin:0 auto}
+ .md-reference-header .md-brand{display:flex;top:10px;gap:6px;height:48px}
+ .md-reference-header .md-brand img{width:40px!important;height:40px!important}
+ .md-reference-header .md-brand-name{font-size:15px}
+ .md-reference-stage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;gap:8px;width:calc(100% - 28px);height:auto;min-height:0;margin:0 auto;padding:10px 0 22px}
+ .md-reference-center{position:relative;grid-column:1/-1;grid-row:1;left:auto;top:auto;width:100%;height:auto;padding:20px 4px 12px}
+ .md-reference-center h1{font-size:clamp(34px,7vw,54px)}
+ .md-reference-subtitle{font-size:13px}
+ .md-reference-prompt{max-width:620px;min-height:60px;margin-top:20px}
+ .md-reference-visual-left,.md-reference-visual-right{position:relative;left:auto;right:auto;top:auto;width:100%;height:clamp(170px,26vw,250px);min-height:0;grid-row:2}
+ .md-reference-diamond{width:min(100%,300px);height:100%}
+ .md-reference-diamond svg{width:78%}
+ .md-reference-earth{width:min(100%,210px)}
+ .md-reference-feature-row{position:relative;left:auto;bottom:auto;grid-column:1/-1;grid-row:3;width:100%;height:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+ .md-reference-feature-card{min-height:150px;padding:10px 7px;border-radius:15px}
+ .md-reference-feature-icon{height:46px;font-size:36px}
+ .md-reference-feature-icon svg{max-height:46px}
+ .md-reference-feature-card strong{font-size:11px}
+ .md-reference-feature-card small{font-size:9px}
+ .md-reference-feature-start{width:90%;min-height:30px;font-size:10px}
+ .md-reference-drawer{position:fixed;right:8px;top:76px;width:min(290px,82vw);max-width:none;height:min(78dvh,700px);padding:48px 12px 12px}
+ .md-reference-drawer nav{overflow-y:auto}
+}
+@media(max-width:560px){
+ .md-reference-header-left{gap:5px}
+ .md-reference-tool-button{min-width:36px;width:38px;height:38px;padding:5px;border-radius:12px}
+ .md-reference-language{min-width:68px;width:68px}
+ .md-reference-menu-trigger{width:44px;height:42px;padding:9px 10px}
+ .md-reference-header .md-brand-name{font-size:12px}
+ .md-reference-header .md-brand img{width:34px!important;height:34px!important}
+ .md-reference-eyebrow{display:none}
+ .md-reference-center{padding-top:16px}
+ .md-reference-center h1{font-size:clamp(29px,8vw,40px)}
+ .md-reference-subtitle{font-size:11px;line-height:1.8}
+ .md-reference-prompt{min-height:54px;padding:7px 8px;gap:8px;border-radius:28px}
+ .md-reference-prompt-symbol{width:30px;height:30px;flex-basis:30px;font-size:22px}
+ .md-reference-prompt-submit{width:34px;height:34px;flex-basis:34px;font-size:19px}
+ .md-reference-visual-left,.md-reference-visual-right{height:160px}
+ .md-reference-diamond{max-width:205px}
+ .md-reference-earth{width:145px}
+ .md-reference-feature-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .md-reference-feature-card{min-height:130px;padding:9px 7px;border-radius:13px}
+ .md-reference-feature-icon{height:42px;font-size:32px}
+ .md-reference-feature-icon svg{max-height:42px}
+ .md-reference-feature-card strong{font-size:10px}
+ .md-reference-feature-card small{font-size:8px;line-height:1.5}
+ .md-reference-feature-start{min-height:27px;font-size:9px}
+}
