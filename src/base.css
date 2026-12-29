@@ -1,0 +1,16 @@
+/* Global base tokens and shared glass surface (kept after Tailwind + theme CSS). */
+html,
+body {
+  min-height: 100%;
+  background-color: #060907;
+  color: #f2fff6;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.md-glass {
+  background: rgba(13, 20, 16, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(57, 255, 136, 0.16);
+}
