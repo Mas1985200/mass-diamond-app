@@ -30,7 +30,7 @@ export default function ImageStudio({ onBack }: Props) {
   const [error, setError] = useState("");
 
   const copy = isPersian ? {
-    back: "بازگشت به گفتگو", title: "استودیوی ساخت تصویر", subtitle: "ایده‌ات را توصیف کن تا تصویر واقعی با موتور تصویرسازی ساخته شود.",
+    back: "بازگشت به خانه", title: "استودیوی ساخت تصویر", subtitle: "ایده‌ات را توصیف کن تا تصویر واقعی با موتور تصویرسازی ساخته شود.",
     prompt: "توضیح تصویر", placeholder: "مثلاً: یک شهر زمردی آینده‌نگر در دل فضا، نور سینمایی و جزئیات دقیق…",
     ratio: "نسبت تصویر", create: "ساخت تصویر", creating: "در حال ساخت تصویر…", download: "ذخیره تصویر", retry: "تلاش دوباره",
     note: "ساخت تصویر به سهمیه رایگان ارائه‌دهنده وابسته است؛ محدودیت یا اتمام سهمیه با پیام روشن نمایش داده می‌شود.",
@@ -38,7 +38,7 @@ export default function ImageStudio({ onBack }: Props) {
     quota: "سهمیه رایگان امروز تمام شده است. بعداً دوباره تلاش کن.", limit: "درخواست‌ها زیاد است؛ کمی صبر کن و دوباره تلاش کن.",
     rejected: "این درخواست توسط فیلتر ایمنی ارائه‌دهنده پذیرفته نشد.", failed: "تصویر ساخته نشد. هیچ نتیجه ساختگی نمایش داده نمی‌شود.",
   } : {
-    back: "Back to chat", title: "Image Studio", subtitle: "Describe your idea and generate a real image with the connected image engine.",
+    back: "Back to home", title: "Image Studio", subtitle: "Describe your idea and generate a real image with the connected image engine.",
     prompt: "Image description", placeholder: "For example: a futuristic emerald city in deep space, cinematic lighting, intricate detail…",
     ratio: "Image shape", create: "Generate image", creating: "Generating image…", download: "Save image", retry: "Try again",
     note: "Image generation uses the provider's free allowance. Limits or exhausted quota are reported clearly.",

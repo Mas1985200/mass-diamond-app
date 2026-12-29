@@ -14,7 +14,7 @@
   position: absolute;
   z-index: -3;
   inset: 0;
-  background-image: url("/home-space-art.svg");
+  background-image: url("https://xcmvzyoadzhyyrsgywnv.supabase.co/storage/v1/object/public/site-assets/home-hero-desktop.jpg");
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -235,8 +235,8 @@
 
 @media (max-width: 1024px) {
   .md-v2-home { height: auto; min-height: 100svh; overflow-x: hidden; overflow-y: auto; }
-  .md-v2-backdrop { position: fixed; background-size: 165% auto; background-position: 20% 3%; }
-  .md-v2-shade { position: fixed; background: linear-gradient(180deg, rgba(4, 10, 7, .18) 0%, rgba(4, 10, 7, .78) 34%, rgba(4, 10, 7, .95) 58%, #050b08 100%); }
+  .md-v2-backdrop { position: absolute; background-image: url("https://xcmvzyoadzhyyrsgywnv.supabase.co/storage/v1/object/public/site-assets/home-hero-mobile.jpg"); background-size: 100% auto; background-position: center 20px; background-repeat: no-repeat; }
+  .md-v2-shade { position: absolute; background: linear-gradient(180deg, rgba(4, 10, 7, 0) 0px, rgba(4, 10, 7, .05) 200px, rgba(4, 10, 7, .55) calc(60px + 66vw), rgba(4, 10, 7, .96) calc(60px + 90vw), #060907 calc(60px + 108vw)); }
   .md-v2-header { position: relative; height: 80px; padding: 0 16px; }
   .md-v2-tools { gap: 9px; }
   .md-v2-icon-btn { width: 42px; height: 42px; }
@@ -248,11 +248,11 @@
   .md-v2-burger { width: 46px; height: 42px; border-radius: 13px; gap: 4px; }
   .md-v2-burger span { width: 20px; height: 2.5px; }
   .md-v2-brand { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; gap: 7px; }
-  .md-v2-brand-gem { width: 44px; height: 36px; }
-  .md-v2-brand-text { font-size: 20px; }
+  .md-v2-brand-gem { display: none; }
+  .md-v2-brand-text { font-size: 17px; }
   .md-v2-drawer-backdrop { position: fixed; z-index: 50; inset: 0; display: block; background: rgba(0, 6, 3, .6); backdrop-filter: blur(4px); }
   .md-v2-drawer { position: fixed; z-index: 55; top: 14px; right: 12px; left: auto; width: min(300px, calc(100vw - 24px)); max-height: calc(100svh - 28px); overflow-y: auto; }
-  .md-v2-hero { position: relative; inset: auto; display: flex; flex-direction: column; padding: 150px 16px 24px; }
+  .md-v2-hero { position: relative; inset: auto; display: flex; flex-direction: column; padding: calc(70px + 65.5vw) 16px 24px; }
   .md-v2-center { position: relative; top: auto; left: auto; right: auto; align-items: center; width: 100%; text-align: center; }
   .md-v2-tagline-pill { margin-bottom: 20px; padding: 9px 16px; font-size: 12px; gap: 8px; }
   .md-v2-tagline-pill i { width: 9px; height: 9px; flex-basis: 9px; }
@@ -281,10 +281,19 @@
 }
 
 @media (max-width: 480px) {
+  .md-v2-header { height: 72px; padding: 0 14px; }
+  .md-v2-tools { gap: 8px; }
   .md-v2-brand { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; gap: 6px; }
   .md-v2-brand-gem { display: none; }
-  .md-v2-brand-text { font-size: 15px; }
-  .md-v2-icon-btn { width: 38px; height: 38px; }
-  .md-v2-lang-btn { height: 38px; padding: 0 9px; font-size: 12px; }
-  .md-v2-burger { width: 40px; height: 38px; }
+  .md-v2-brand-text { font-size: 14px; }
+  .md-v2-icon-btn { width: 36px; height: 38px; }
+  .md-v2-lang-btn { height: 38px; padding: 0 8px; gap: 5px; font-size: 12px; }
+  .md-v2-lang-btn svg { width: 17px; height: 17px; }
+  .md-v2-lang-btn b { font-size: 14px; }
+  .md-v2-burger { width: 38px; height: 38px; }
+}
+
+@media (max-width: 370px) {
+  .md-v2-brand-text { font-size: 12px; }
+  .md-v2-lang-btn { padding: 0 6px; font-size: 11px; }
 }
