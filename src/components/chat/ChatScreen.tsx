@@ -68,7 +68,7 @@ const CHAT_UI_TEXT = {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
     cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
-    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "首次使用会下载约 46 MB 的波斯语语音模型，并缓存以供离线使用。", voicePlaybackError: "音频播放失败，请检查设备声音设置后重试。", voiceChatNoPersianVoice: "波斯语语音模型加载失败。请检查网络连接后重试。",
+    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "首次使用会下载约 46 MB 的波斯语语音模型，并缓存以供离线使用。", voicePlaybackError: "此设备无法播放语音。", voiceChatNoPersianVoice: "波斯语语音模型加载失败，请检查网络后重试。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
