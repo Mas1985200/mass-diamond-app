@@ -68,7 +68,7 @@ const CHAT_UI_TEXT = {
     placeholder: "我能帮你什么忙？", back: "返回", signOut: "退出", retry: "重试", preparingPhoto: "准备中...",
     photoError: { unsupported: "仅支持图片。", unreadable: "无法读取。", limit: `最多 ${MAX_PHOTOS} 张。` },
     cancelMode: "取消", goToLast: "最后", attachPhoto: "附加", send: "发送", voiceChat: "语音", listen: "收听", pauseListen: "暂停", resumeListen: "继续", stopListen: "停止", like: "有帮助", dislike: "没有帮助",
-    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "首次使用会下载约 46 MB 的波斯语语音模型，并缓存以供离线使用。", voicePlaybackError: "此设备无法播放语音。", voiceChatNoPersianVoice: "波斯语语音模型加载失败，请检查网络后重试。",
+    voiceNotInstalled: "此设备未安装此语言的语音。", livePreviewUnavailable: "此浏览器不支持实时预览；停止录音后会显示最终文本。", voiceLoading: "首次使用会下载约 46 MB 的波斯语语音模型，并缓存以供离线使用。", voicePlaybackError: "音频播放失败，请检查设备声音设置后重试。", voiceChatNoPersianVoice: "波斯语语音模型加载失败。请检查网络连接后重试。",
   },
   hi: {
     placeholder: "मैं आपकी क्या मदद कर सकता हूँ?", back: "वापस", signOut: "साइन आउट", retry: "पुनः प्रयास", preparingPhoto: "तैयार हो रहा है...",
@@ -325,7 +325,7 @@ function round4(value: number): number { return Math.round(value * 10_000) / 10_
 function readPosition(timeoutMs: number, maximumAgeMs: number): Promise<LocationFix> { return new Promise((resolve, reject) => { if (typeof navigator === "undefined" || !navigator.geolocation) { reject(new Error("unsupported")); return; } navigator.geolocation.getCurrentPosition((position) => resolve({ lat: round4(position.coords.latitude), lon: round4(position.coords.longitude), at: Date.now() }), (failure) => reject(failure), { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: maximumAgeMs }); }); }
 function buildVoiceContext(messages: readonly { readonly role: string; readonly content: string }[], draft: string): string { const recent: string[] = []; for (let index = messages.length - 1; index >= 0; index -= 1) { const message = messages[index]; if (!message || message.role !== "user") continue; const text = message.content.replace(/\s+/g, " ").trim(); if (text) recent.unshift(text.slice(-VOICE_CONTEXT_MESSAGE_CHARS)); if (recent.length >= VOICE_CONTEXT_MESSAGES) break; } const current = draft.replace(/\s+/g, " ").trim(); return [...recent, ...(current ? [current] : [])].join(" "); }
 
-export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false, initialVoice = false }: { readonly initialPrompt?: string; readonly autoSendPrompt?: boolean; readonly initialVoice?: boolean }) {
+export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false, initialVoice = false, onBackHome }: { readonly initialPrompt?: string; readonly autoSendPrompt?: boolean; readonly initialVoice?: boolean; readonly onBackHome?: () => void }) {
   const { language, direction, setLanguage } = useI18n();
   const lang = language === "fa" ? "fa" : language === "zh" ? "zh" : language === "hi" ? "hi" : "en";
   const voiceLanguage = language;
@@ -497,7 +497,7 @@ export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false,
   const choicesActiveId = !isSending && !isStreaming && lastAssistant ? lastAssistant.id : null;
   const activeAction = activeId === VIDEO_ACTION.id ? VIDEO_ACTION : null;
   
-  const placeholder = activeAction?.hint ?? (hasMessages ? uiText.placeholder : "How can I help you?");
+  const placeholder = activeAction?.hint ?? (hasMessages ? uiText.placeholder : lang === "fa" ? "چطور می‌توانم کمکتان کنم؟" : "How can I help you?");
 
   const scrollToBottom = useCallback((): void => { const element = mainRef.current; if (!element) return; element.scrollTop = element.scrollHeight; lastScrollTopRef.current = element.scrollTop; }, []);
   const refreshLocation = useCallback(async (): Promise<void> => { try { locationRef.current = await readPosition(8000, 60_000); } catch { /* Keep the previous fix. */ } }, []);
@@ -728,6 +728,7 @@ export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false,
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; const isEnter = event.key === "Enter" || event.keyCode === 13; if (isEnter && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } };
   const handleKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => { shiftHeldRef.current = event.shiftKey; };
   const handleBack = () => { if (chatHistoryPushedRef.current) { window.history.back(); return; } voiceChatEnabledRef.current = false; voiceChatFallbackRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); };
+  const handleBackHome = () => { voiceChatEnabledRef.current = false; voiceChatFallbackRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); reset(); setDraft(""); setPhotos([]); setPhotoError(null); setActiveId(null); if (onBackHome) onBackHome(); };
   const handleSignOut = () => { voiceChatEnabledRef.current = false; voiceChatFallbackRef.current = false; setVoiceChatEnabled(false); liveVoice.cancel(); cancelVoice(); speech.stop(); void supabase.auth.signOut(); };
 
   useEffect(() => {
@@ -774,7 +775,7 @@ export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false,
   const voiceChatInputState = voiceChatFallbackRef.current ? voice.state : liveVoice.state;
 
   return (
-    <div className="relative flex flex-col overflow-hidden" dir={direction} style={{ height: viewportHeight !== null ? `${viewportHeight}px` : "100dvh", touchAction: NO_PAGE_ZOOM }}>
+    <div className="relative flex flex-col overflow-hidden bg-[#060907] text-text" dir={direction} style={{ height: viewportHeight !== null ? `${viewportHeight}px` : "100dvh", touchAction: NO_PAGE_ZOOM }}>
       <style>{SEARCH_GLOW_CSS}</style>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(57,255,136,0.10),transparent_60%)]" />
       {voiceChatEnabled && (
@@ -873,7 +874,7 @@ export default function ChatScreen({ initialPrompt = "", autoSendPrompt = false,
 
       <header className="z-10 flex items-center justify-between px-6 py-2" dir="ltr">
         <button type="button" onClick={handleSignOut} aria-label={uiText.signOut} className="flex h-10 w-10 items-center justify-center rounded-full text-text-subtle transition-colors hover:text-primary"><SignOutIcon /></button>
-        {hasMessages ? (<button type="button" onClick={handleBack} aria-label={uiText.back} className="md-glass flex h-10 items-center gap-2 rounded-full px-4 text-sm text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><span>{uiText.back}</span><BackIcon /></button>) : (<span className="h-10 w-10" />)}
+        <div className="flex items-center gap-2">{hasMessages && (<button type="button" onClick={handleBack} aria-label={uiText.back} className="md-glass flex h-10 items-center gap-2 rounded-full px-4 text-sm text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><span>{uiText.back}</span><BackIcon /></button>)}{onBackHome ? (<button type="button" onClick={handleBackHome} aria-label={lang === "fa" ? "بازگشت به خانه" : "Back to home"} className="md-glass flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold text-primary transition-colors hover:border-[rgba(57,255,136,0.4)]"><span>{lang === "fa" ? "خانه" : "Home"}</span><HomeIcon /></button>) : (!hasMessages && <span className="h-10 w-10" />)}</div>
       </header>
 
       <main ref={mainRef} onScroll={handleScroll} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} onWheel={handleWheel} style={{ touchAction: NO_PAGE_ZOOM }} className="z-10 flex-1 overflow-y-auto px-6">
@@ -1037,6 +1038,7 @@ function MicIcon() { return (<svg {...iconProps()}><rect x="9" y="3" width="6" h
 function StopIcon() { return (<svg {...iconProps()}><rect x="7" y="7" width="10" height="10" rx="2" /></svg>); }
 function SignOutIcon() { return (<svg {...iconProps()}><path d="M9 4H5v16h4" /><path d="m16 8 4 4-4 4" /><path d="M20 12H9" /></svg>); }
 function BackIcon() { return (<svg {...iconProps()}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>); }
+function HomeIcon() { return (<svg {...iconProps()}><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-6h4v6" /></svg>); }
 function DownIcon() { return (<svg {...iconProps()}><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>); }
 
 function ThumbUpIcon() { return (<svg {...iconProps()}><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" /><path d="M7 10 11 3a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2l-1.5 8a2 2 0 0 1-2 2H7" /></svg>); }
